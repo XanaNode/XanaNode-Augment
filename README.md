@@ -42,11 +42,21 @@ The expected stack position is:
 XanaNode Protocol
   -> XanaNode Core SDK
     -> XanaNode Workspace
-      -> XanaNode Studio
-        -> XanaNode Augment
+      -> XanaNode Augment
 ```
 
-Augment may also produce portable substrate packs that can be consumed by XanaNode Hugo or any other XanaNode-compatible renderer.
+Augment should use XanaNode Workspace directly.
+
+Workspace carries Core as a submodule, and Core carries the protocol as a submodule:
+
+```text
+XanaNode Augment
+  vendor/xananode-workspace-repo -> XanaNode Workspace
+    vendor/xananode-core -> XanaNode Core SDK
+      vendor/xananode-protocol -> XanaNode Protocol
+```
+
+XanaNode Hugo is not a required dependency for Augment. Hugo remains the static-site generation and public viewing layer. Augment may produce reviewed substrate records or portable packs that Hugo can render later, but it should not need Hugo in its own dependency tree.
 
 ## Likely Responsibilities
 
