@@ -3,20 +3,26 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: XanaNode Augment API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: sessions
+    description: Document analysis sessions
+  - name: candidates
+    description: Candidate nodes and relationships extracted from documents
+  - name: substrate
+    description: XanaNode substrate export
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +30,230 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /sessions:
+    get:
+      operationId: listSessions
+      tags: [sessions]
+      summary: List all sessions
+      responses:
+        "200":
+          description: List of sessions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Session"
+    post:
+      operationId: createSession
+      tags: [sessions]
+      summary: Create a new document analysis session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SessionInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+
+  /sessions/{id}:
+    get:
+      operationId: getSession
+      tags: [sessions]
+      summary: Get a session by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteSession
+      tags: [sessions]
+      summary: Delete a session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /sessions/{id}/extract:
+    post:
+      operationId: extractCandidates
+      tags: [sessions]
+      summary: Trigger AI extraction of candidate nodes and relationships
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Extraction triggered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExtractionResult"
+        "404":
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /sessions/{id}/candidates:
+    get:
+      operationId: listCandidates
+      tags: [candidates]
+      summary: List all candidate nodes and relationships for a session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Candidate list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Candidate"
+
+  /sessions/{id}/stats:
+    get:
+      operationId: getSessionStats
+      tags: [sessions]
+      summary: Get review statistics for a session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Session stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionStats"
+
+  /sessions/{id}/substrate:
+    get:
+      operationId: getSubstrate
+      tags: [substrate]
+      summary: Export accepted nodes as a XanaNode-compatible substrate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Substrate export
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubstrateExport"
+
+  /candidates/{candidateId}:
+    patch:
+      operationId: updateCandidate
+      tags: [candidates]
+      summary: Accept, reject, or modify a candidate
+      parameters:
+        - name: candidateId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CandidateUpdate"
+      responses:
+        "200":
+          description: Updated candidate
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Candidate"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /sessions/{id}/bulk-review:
+    post:
+      operationId: bulkReview
+      tags: [candidates]
+      summary: Bulk accept or reject all pending candidates in a session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkReviewInput"
+      responses:
+        "200":
+          description: Updated count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkReviewResult"
+
+  /stats/overview:
+    get:
+      operationId: getOverviewStats
+      tags: [sessions]
+      summary: Get overview stats across all sessions
+      responses:
+        "200":
+          description: Overview stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OverviewStats"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +264,277 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    Session:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        sourceType:
+          type: string
+          enum: [text, url]
+        sourceText:
+          type: ["string", "null"]
+        sourceUrl:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [pending, extracting, ready, failed]
+        candidateCount:
+          type: integer
+        acceptedCount:
+          type: integer
+        rejectedCount:
+          type: integer
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - title
+        - sourceType
+        - status
+        - candidateCount
+        - acceptedCount
+        - rejectedCount
+        - createdAt
+        - updatedAt
+
+    SessionInput:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+        sourceType:
+          type: string
+          enum: [text, url]
+        sourceText:
+          type: ["string", "null"]
+        sourceUrl:
+          type: ["string", "null"]
+      required:
+        - title
+        - sourceType
+
+    ExtractionResult:
+      type: object
+      properties:
+        extractedCount:
+          type: integer
+        message:
+          type: string
+      required:
+        - extractedCount
+        - message
+
+    Candidate:
+      type: object
+      properties:
+        id:
+          type: integer
+        sessionId:
+          type: integer
+        kind:
+          type: string
+          enum: [node, relationship]
+        nodeType:
+          type: ["string", "null"]
+        relationshipType:
+          type: ["string", "null"]
+        title:
+          type: string
+        summary:
+          type: ["string", "null"]
+        sourceFragment:
+          type: ["string", "null"]
+        confidence:
+          type: number
+        status:
+          type: string
+          enum: [pending, accepted, rejected]
+        reviewNote:
+          type: ["string", "null"]
+        fromCandidateId:
+          type: ["integer", "null"]
+        toCandidateId:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+      required:
+        - id
+        - sessionId
+        - kind
+        - title
+        - confidence
+        - status
+        - createdAt
+
+    CandidateUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [pending, accepted, rejected]
+        title:
+          type: string
+        summary:
+          type: ["string", "null"]
+        reviewNote:
+          type: ["string", "null"]
+
+    BulkReviewInput:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [accepted, rejected]
+        kindFilter:
+          type: ["string", "null"]
+      required:
+        - status
+
+    BulkReviewResult:
+      type: object
+      properties:
+        updatedCount:
+          type: integer
+      required:
+        - updatedCount
+
+    SessionStats:
+      type: object
+      properties:
+        total:
+          type: integer
+        pending:
+          type: integer
+        accepted:
+          type: integer
+        rejected:
+          type: integer
+        byNodeType:
+          type: array
+          items:
+            $ref: "#/components/schemas/TypeCount"
+        byKind:
+          type: array
+          items:
+            $ref: "#/components/schemas/TypeCount"
+      required:
+        - total
+        - pending
+        - accepted
+        - rejected
+        - byNodeType
+        - byKind
+
+    TypeCount:
+      type: object
+      properties:
+        type:
+          type: string
+        count:
+          type: integer
+      required:
+        - type
+        - count
+
+    SubstrateNode:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        title:
+          type: string
+        summary:
+          type: ["string", "null"]
+        sourceFragment:
+          type: ["string", "null"]
+      required:
+        - id
+        - type
+        - title
+
+    SubstrateRelationship:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        from:
+          type: string
+        to:
+          type: string
+        title:
+          type: string
+      required:
+        - id
+        - type
+        - from
+        - to
+        - title
+
+    SubstrateExport:
+      type: object
+      properties:
+        sessionId:
+          type: integer
+        sessionTitle:
+          type: string
+        exportedAt:
+          type: string
+        nodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubstrateNode"
+        relationships:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubstrateRelationship"
+      required:
+        - sessionId
+        - sessionTitle
+        - exportedAt
+        - nodes
+        - relationships
+
+    OverviewStats:
+      type: object
+      properties:
+        totalSessions:
+          type: integer
+        totalCandidates:
+          type: integer
+        totalAccepted:
+          type: integer
+        totalRejected:
+          type: integer
+        recentSessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Session"
+        topNodeTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/TypeCount"
+      required:
+        - totalSessions
+        - totalCandidates
+        - totalAccepted
+        - totalRejected
+        - recentSessions
+        - topNodeTypes

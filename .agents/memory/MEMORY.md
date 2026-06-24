@@ -1,0 +1,2 @@
+- [Orval path+query collision](orval-collision.md) — adding query params to an endpoint that already has path params causes Orval to emit duplicate TS identifiers; keep query params off such routes.
+- [FormLabel outside FormField](shadcn-formlabel.md) — shadcn FormLabel throws at runtime if used outside a FormField; use a plain <label> instead.
