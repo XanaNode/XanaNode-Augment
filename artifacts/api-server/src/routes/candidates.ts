@@ -7,6 +7,7 @@ import {
   UpdateCandidateResponse,
 } from "@workspace/api-zod";
 import { refreshSessionCounts } from "./sessions";
+import { ser } from "../lib/serialize";
 
 const router: IRouter = Router();
 
@@ -48,7 +49,7 @@ router.patch("/candidates/:candidateId", async (req, res): Promise<void> => {
 
   await refreshSessionCounts(existing.sessionId);
 
-  res.json(UpdateCandidateResponse.parse(updated));
+  res.json(UpdateCandidateResponse.parse(ser(updated)));
 });
 
 export default router;

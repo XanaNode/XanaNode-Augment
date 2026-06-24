@@ -21,6 +21,7 @@ import {
   GetOverviewStatsResponse,
 } from "@workspace/api-zod";
 import { extractCandidatesFromText, fetchUrlText } from "../lib/extractor";
+import { ser } from "../lib/serialize";
 
 const router: IRouter = Router();
 
@@ -29,7 +30,7 @@ router.get("/sessions", async (_req, res): Promise<void> => {
     .select()
     .from(sessionsTable)
     .orderBy(desc(sessionsTable.createdAt));
-  res.json(ListSessionsResponse.parse(sessions));
+  res.json(ListSessionsResponse.parse(ser(sessions)));
 });
 
 router.post("/sessions", async (req, res): Promise<void> => {
@@ -50,7 +51,7 @@ router.post("/sessions", async (req, res): Promise<void> => {
     })
     .returning();
 
-  res.status(201).json(GetSessionResponse.parse(session));
+  res.status(201).json(GetSessionResponse.parse(ser(session)));
 });
 
 router.get("/sessions/:id", async (req, res): Promise<void> => {
@@ -70,7 +71,7 @@ router.get("/sessions/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  res.json(GetSessionResponse.parse(session));
+  res.json(GetSessionResponse.parse(ser(session)));
 });
 
 router.delete("/sessions/:id", async (req, res): Promise<void> => {
@@ -228,7 +229,7 @@ router.get("/sessions/:id/candidates", async (req, res): Promise<void> => {
     .where(eq(candidatesTable.sessionId, params.data.id))
     .orderBy(candidatesTable.createdAt);
 
-  res.json(ListCandidatesResponse.parse(candidates));
+  res.json(ListCandidatesResponse.parse(ser(candidates)));
 });
 
 router.get("/sessions/:id/stats", async (req, res): Promise<void> => {
@@ -414,7 +415,7 @@ router.get("/stats/overview", async (_req, res): Promise<void> => {
       totalCandidates,
       totalAccepted,
       totalRejected,
-      recentSessions: sessions.slice(0, 5),
+      recentSessions: ser(sessions.slice(0, 5)),
       topNodeTypes,
     })
   );
