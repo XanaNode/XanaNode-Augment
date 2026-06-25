@@ -108,7 +108,7 @@ Return ONLY a JSON array. No markdown, no explanation. Each item must have these
 
 Source text to analyze:
 ---
-${text.slice(0, 12000)}
+${text.slice(0, 40000)}
 ---`;
 
   try {
@@ -192,7 +192,7 @@ export async function fetchUrlText(url: string): Promise<string> {
     .replace(/\s+/g, " ")
     .trim();
 
-  return text.slice(0, 15000);
+  return text.slice(0, 200_000);
 }
 
 export interface AcceptedNodeSummary {
@@ -297,7 +297,7 @@ export async function parsePdfText(base64: string): Promise<string> {
   const data = await pdfParse(buffer);
   const text = data.text.replace(/\s+/g, " ").trim();
   logger.info({ pages: data.numpages, chars: text.length }, "PDF parsed");
-  return text.slice(0, 15000);
+  return text.slice(0, 300_000);
 }
 
 const DOC_EXTS = new Set([".md", ".txt", ".rst", ".adoc", ".mdx"]);
@@ -305,9 +305,9 @@ const CODE_EXTS = new Set([".js", ".ts", ".jsx", ".tsx", ".py", ".go", ".rs", ".
 const CONFIG_NAMES = new Set(["package.json", "openapi.yaml", "openapi.json", "pyproject.toml", "cargo.toml", "go.mod", "gemfile", "requirements.txt"]);
 const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", "vendor", "__pycache__", ".next", "coverage", ".turbo", "target", "out", ".cache"]);
 
-const TOTAL_BUDGET = 60_000;
-const FILE_BUDGET = 5_000;
-const MAX_FILES = 60;
+const TOTAL_BUDGET = 400_000;
+const FILE_BUDGET = 10_000;
+const MAX_FILES = 100;
 
 function filePriority(path: string): number {
   const basename = path.split("/").pop()!.toLowerCase();

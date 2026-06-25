@@ -32,8 +32,46 @@ function guessRelType(
   return "mentions";
 }
 
+const CHUNK_SIZE = 80_000;
+const MAX_CHUNKS = 5;
+
+function runNlpOnChunk(chunk: string) {
+  const doc = nlp(chunk);
+  return {
+    people: (doc.people().json() as Array<{ text: string }>).map((p) => p.text),
+    places: (doc.places().json() as Array<{ text: string }>).map((p) => p.text),
+    orgs: (doc.organizations().json() as Array<{ text: string }>).map((o) => o.text),
+    topics: (doc.topics().json() as Array<{ text: string }>).map((t) => t.text),
+    nouns: (doc.nouns().json() as Array<{ text: string }>)
+      .map((n) => n.text)
+      .filter((n) => n.split(" ").length >= 2 && n.length > 6),
+    sentences: (doc.sentences().json() as Array<{ text: string }>).map((s) => s.text),
+  };
+}
+
 export function extractCandidatesLocally(text: string): ExtractedCandidate[] {
-  const doc = nlp(text.slice(0, 12000));
+  const chunks: string[] = [];
+  for (let i = 0; i < Math.min(text.length, CHUNK_SIZE * MAX_CHUNKS); i += CHUNK_SIZE) {
+    chunks.push(text.slice(i, i + CHUNK_SIZE));
+  }
+
+  const allPeople: string[] = [];
+  const allPlaces: string[] = [];
+  const allOrgs: string[] = [];
+  const allTopics: string[] = [];
+  const allNouns: string[] = [];
+  const allSentences: string[] = [];
+
+  for (const chunk of chunks) {
+    const r = runNlpOnChunk(chunk);
+    allPeople.push(...r.people);
+    allPlaces.push(...r.places);
+    allOrgs.push(...r.orgs);
+    allTopics.push(...r.topics);
+    allNouns.push(...r.nouns);
+    allSentences.push(...r.sentences);
+  }
+
   const candidates: ExtractedCandidate[] = [];
   const seenTitles = new Set<string>();
 
@@ -56,54 +94,31 @@ export function extractCandidatesLocally(text: string): ExtractedCandidate[] {
     });
   }
 
-  const people = dedupe(
-    (doc.people().json() as Array<{ text: string }>).map((p) => p.text)
-  );
-  for (const p of people.slice(0, 10)) addNode(p, "person", undefined, 0.85);
+  for (const p of dedupe(allPeople).slice(0, 50)) addNode(p, "person", undefined, 0.85);
+  for (const p of dedupe(allPlaces).slice(0, 25)) addNode(p, "place", undefined, 0.82);
+  for (const o of dedupe(allOrgs).slice(0, 25)) addNode(o, "organization", undefined, 0.82);
+  for (const t of dedupe(allTopics).slice(0, 50)) addNode(t, "concept", undefined, 0.72);
+  for (const n of dedupe(allNouns).slice(0, 30)) addNode(n, "concept", undefined, 0.65);
 
-  const places = dedupe(
-    (doc.places().json() as Array<{ text: string }>).map((p) => p.text)
-  );
-  for (const p of places.slice(0, 6)) addNode(p, "place", undefined, 0.82);
-
-  const orgs = dedupe(
-    (doc.organizations().json() as Array<{ text: string }>).map((o) => o.text)
-  );
-  for (const o of orgs.slice(0, 6)) addNode(o, "organization", undefined, 0.82);
-
-  const topics = dedupe(
-    (doc.topics().json() as Array<{ text: string }>).map((t) => t.text)
-  );
-  for (const t of topics.slice(0, 12)) addNode(t, "concept", undefined, 0.72);
-
-  const multiWordNouns = dedupe(
-    (doc.nouns().json() as Array<{ text: string }>)
-      .map((n) => n.text)
-      .filter((n) => n.split(" ").length >= 2 && n.length > 6)
-  );
-  for (const n of multiWordNouns.slice(0, 10)) addNode(n, "concept", undefined, 0.65);
-
-  const sentences = doc.sentences().json() as Array<{ text: string }>;
-
-  const questionSentences = sentences.filter((s) => s.text.includes("?"));
-  for (const q of questionSentences.slice(0, 5)) {
-    addNode(q.text.slice(0, 80).trim(), "question", q.text.slice(0, 200), 0.75);
+  const questionSentences = allSentences.filter((s) => s.includes("?"));
+  for (const q of questionSentences.slice(0, 20)) {
+    addNode(q.slice(0, 80).trim(), "question", q.slice(0, 200), 0.75);
   }
 
-  const declaratives = sentences.filter(
-    (s) => !s.text.includes("?") && s.text.length > 40 && s.text.length < 200
+  const declaratives = allSentences.filter(
+    (s) => !s.includes("?") && s.length > 40 && s.length < 200
   );
-  for (const s of declaratives.slice(0, 8)) {
-    const title = s.text.slice(0, 80).trim();
-    addNode(title, "claim", s.text.slice(0, 200), 0.63);
+  for (const s of declaratives.slice(0, 25)) {
+    const title = s.slice(0, 80).trim();
+    addNode(title, "claim", s.slice(0, 200), 0.63);
   }
 
   const addedNodes = candidates.filter((c) => c.kind === "node");
   const seenRels = new Set<string>();
 
-  for (const sentence of sentences) {
+  for (const sentence of allSentences.slice(0, 3000)) {
     const inSentence = addedNodes.filter((n) =>
-      sentence.text.toLowerCase().includes(n.title.toLowerCase())
+      sentence.toLowerCase().includes(n.title.toLowerCase())
     );
     if (inSentence.length >= 2) {
       const from = inSentence[0];
@@ -112,7 +127,7 @@ export function extractCandidatesLocally(text: string): ExtractedCandidate[] {
       const relKey = `${from.title}→${to.title}`;
       if (seenRels.has(relKey)) continue;
       seenRels.add(relKey);
-      const relType = guessRelType(sentence.text, from, to);
+      const relType = guessRelType(sentence, from, to);
       candidates.push({
         kind: "relationship",
         relationshipType: relType,
