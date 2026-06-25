@@ -1,8 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Sparkles, Cpu, Eye, EyeOff, Trash2 } from "lucide-react";
+import { Sparkles, Cpu, Eye, EyeOff, Trash2, ExternalLink, CheckCircle2 } from "lucide-react";
 
 const STORAGE_KEY = "xana_api_key";
 
@@ -35,22 +35,38 @@ export function ApiKeyModal({ open, onOpenChange }: ApiKeyModalProps) {
   const { key, save } = useApiKey();
   const [draft, setDraft] = useState(key);
   const [showKey, setShowKey] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (open) {
       setDraft(localStorage.getItem(STORAGE_KEY) ?? "");
       setShowKey(false);
+      setJustSaved(false);
+      setTimeout(() => inputRef.current?.focus(), 50);
     }
   }, [open]);
 
-  function handleSave() {
-    save(draft);
-    onOpenChange(false);
+  function handleSave(keyToSave = draft) {
+    save(keyToSave);
+    setJustSaved(true);
+    setTimeout(() => onOpenChange(false), 600);
   }
 
   function handleClear() {
     save("");
     setDraft("");
+    setJustSaved(false);
+    setTimeout(() => inputRef.current?.focus(), 50);
+  }
+
+  function handleChange(value: string) {
+    setDraft(value);
+    if (value.trim().startsWith("sk-ant-") && value.trim().length > 20) {
+      save(value.trim());
+      setJustSaved(true);
+      setTimeout(() => onOpenChange(false), 700);
+    }
   }
 
   const hasKey = Boolean(draft.trim());
@@ -110,20 +126,33 @@ export function ApiKeyModal({ open, onOpenChange }: ApiKeyModalProps) {
           </div>
 
           <div className="space-y-2">
-            <label className="text-xs font-medium" style={{ color: "var(--xana-text-muted)" }}>
-              Anthropic API Key <span style={{ color: "var(--xana-text-muted)" }}>(optional)</span>
-            </label>
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-medium" style={{ color: "var(--xana-text-muted)" }}>
+                Anthropic API Key <span style={{ opacity: 0.6 }}>(optional)</span>
+              </label>
+              <a
+                href="https://console.anthropic.com/settings/keys"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1 text-[0.67rem] transition-opacity hover:opacity-80"
+                style={{ color: "var(--xana-accent)" }}
+              >
+                Get a key <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
             <div className="relative">
               <Input
+                ref={inputRef}
                 type={showKey ? "text" : "password"}
-                placeholder="sk-ant-..."
+                placeholder="Paste sk-ant-… here"
                 value={draft}
-                onChange={(e) => setDraft(e.target.value)}
+                onChange={(e) => handleChange(e.target.value)}
                 className="pr-10 font-mono text-sm"
                 style={{
                   background: "var(--xana-bg)",
-                  border: "1px solid var(--xana-panel-border)",
+                  border: `1px solid ${justSaved ? "var(--xana-accent)" : "var(--xana-panel-border)"}`,
                   color: "var(--xana-text)",
+                  transition: "border-color 0.2s",
                 }}
                 onKeyDown={(e) => e.key === "Enter" && handleSave()}
               />
@@ -136,13 +165,19 @@ export function ApiKeyModal({ open, onOpenChange }: ApiKeyModalProps) {
                 {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
-            <p className="text-[0.67rem]" style={{ color: "var(--xana-text-muted)" }}>
-              Stored only in your browser. Never sent to our servers. Leave blank to use free local NLP.
-            </p>
+            {justSaved ? (
+              <p className="text-[0.67rem] flex items-center gap-1" style={{ color: "var(--xana-accent)" }}>
+                <CheckCircle2 className="w-3 h-3" /> Saved — switching to Claude AI mode
+              </p>
+            ) : (
+              <p className="text-[0.67rem]" style={{ color: "var(--xana-text-muted)" }}>
+                Stored only in your browser. Never sent to our servers. Leave blank for free local NLP.
+              </p>
+            )}
           </div>
 
           <div className="flex items-center gap-2 pt-1">
-            {hasKey && (
+            {hasKey && !justSaved && (
               <button
                 onClick={handleClear}
                 className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-md transition-colors"
@@ -160,16 +195,18 @@ export function ApiKeyModal({ open, onOpenChange }: ApiKeyModalProps) {
             >
               Cancel
             </button>
-            <Button
-              onClick={handleSave}
-              className="px-4 py-1.5 text-xs rounded-md font-semibold"
-              style={{
-                background: "var(--xana-accent)",
-                color: "#04201a",
-              }}
-            >
-              Save
-            </Button>
+            {!justSaved && (
+              <Button
+                onClick={() => handleSave()}
+                className="px-4 py-1.5 text-xs rounded-md font-semibold"
+                style={{
+                  background: "var(--xana-accent)",
+                  color: "#04201a",
+                }}
+              >
+                Save
+              </Button>
+            )}
           </div>
         </div>
       </DialogContent>
