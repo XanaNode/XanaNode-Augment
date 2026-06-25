@@ -1,6 +1,8 @@
 import nlp from "compromise";
 import type { ExtractedCandidate } from "./extractor";
 
+/* ── String normalization & deduplication ───────────────────────────────── */
+
 function normalize(s: string): string {
   return s
     .toLowerCase()
@@ -11,11 +13,7 @@ function normalize(s: string): string {
 }
 
 function tokenSet(s: string): Set<string> {
-  return new Set(
-    normalize(s)
-      .split(/\s+/)
-      .filter((t) => t.length > 1)
-  );
+  return new Set(normalize(s).split(/\s+/).filter((t) => t.length > 1));
 }
 
 function jaccardSimilarity(a: string, b: string): number {
@@ -52,30 +50,74 @@ function dedupeStrings(arr: string[]): string[] {
 
   const merged: string[] = [];
   const used = new Set<number>();
-
   for (let i = 0; i < canonicals.length; i++) {
     if (used.has(i)) continue;
     const ni = normalize(canonicals[i]);
     let kept = canonicals[i];
-
     for (let j = i + 1; j < canonicals.length; j++) {
       if (used.has(j)) continue;
       const nj = normalize(canonicals[j]);
-
       const isSubstr = ni.includes(nj) || nj.includes(ni);
       const lenDiff = Math.abs(ni.length - nj.length);
-      const jaccard = jaccardSimilarity(ni, nj);
-
-      if ((isSubstr && lenDiff < 25) || jaccard >= 0.75) {
+      if ((isSubstr && lenDiff < 25) || jaccardSimilarity(ni, nj) >= 0.75) {
         used.add(j);
         kept = pickCanonical([kept, canonicals[j]]);
       }
     }
     merged.push(kept);
   }
-
   return merged;
 }
+
+/* ── POS-based span validator (uses compromise's own tagging) ───────────── */
+
+/**
+ * Ask compromise directly whether a span is valid for a given entity type.
+ * This runs on short already-extracted strings, so the re-parse cost is low.
+ */
+function posIsValid(text: string, mustBeProper = false): boolean {
+  if (!text.trim() || text.length < 2) return false;
+  const doc = nlp(text);
+  // Compromise already knows what verbs, prepositions, and conjunctions look like
+  if (doc.has("#Verb")) return false;
+  if (doc.has("#Preposition")) return false;
+  if (doc.has("#Conjunction")) return false;
+  // A bare determiner with no proper noun is not an entity ("the", "a few")
+  if (doc.has("#Determiner") && !doc.has("#ProperNoun")) return false;
+  if (mustBeProper && !doc.has("#ProperNoun")) return false;
+  return true;
+}
+
+/* ── Person-name specific cleanup ───────────────────────────────────────── */
+
+function looksCapitalized(word: string): boolean {
+  return /^[A-Z][a-z]/.test(word);
+}
+
+/**
+ * Receives a raw person span that has already passed posIsValid.
+ * Handles one remaining failure mode: compromise sometimes glues two full
+ * names together ("Tony Norman Bob Mimlitch") as one span.
+ * Returns 0, 1, or 2 cleaned name strings.
+ */
+function splitPersonSpan(raw: string): string[] {
+  const words = raw.trim().split(/\s+/);
+
+  // Reject unreasonably long spans (> 4 words is almost certainly not one name)
+  if (words.length > 4) return [];
+
+  // Four all-capitalized words → two First Last names stitched together
+  if (words.length === 4 && words.every(looksCapitalized)) {
+    return [`${words[0]} ${words[1]}`, `${words[2]} ${words[3]}`];
+  }
+
+  // Drop single-word "names" that are lowercase (slipped through somehow)
+  if (words.length === 1 && !looksCapitalized(words[0])) return [];
+
+  return [raw.trim()];
+}
+
+/* ── Relationship type guesser ──────────────────────────────────────────── */
 
 function guessRelType(
   sentence: string,
@@ -98,61 +140,46 @@ function guessRelType(
   return "mentions";
 }
 
-const LEADING_NON_NAME = /^(founded|created|built|started|written|authored|established|directed|produced|designed|invented|developed|named|called|known as|by|with|from|the|a|an|and|or|of|in|at|on|for|to|co[-\s]?founded?|co[-\s]?created?)\s+/i;
-
-const TITLE_PREFIXES = /^(dr|mr|mrs|ms|prof|sir|dame|lord|lady|rev|st)\.\s+/i;
-
-function looksCapitalized(word: string): boolean {
-  return /^[A-Z][a-z]/.test(word);
-}
-
-function cleanPersonNames(raw: string): string[] {
-  let s = raw.trim();
-
-  let stripped = true;
-  while (stripped) {
-    stripped = false;
-    const m = s.match(LEADING_NON_NAME);
-    if (m) { s = s.slice(m[0].length).trim(); stripped = true; }
-  }
-
-  const words = s.split(/\s+/);
-  const capWords = words.filter(looksCapitalized);
-
-  if (words.length === 0 || capWords.length === 0) return [];
-
-  if (words.length > 5) return [];
-
-  if (words.length === 4 && capWords.length === 4) {
-    const nameA = `${words[0]} ${words[1]}`;
-    const nameB = `${words[2]} ${words[3]}`;
-    return [nameA, nameB];
-  }
-
-  if (words.length > 4) return [];
-
-  s = s.replace(TITLE_PREFIXES, "").trim();
-  if (!s || s.split(/\s+/).length < 1) return [];
-
-  return [s];
-}
+/* ── Chunk-level NLP with POS filtering at the source ──────────────────── */
 
 const CHUNK_SIZE = 80_000;
 const MAX_CHUNKS = 5;
 
 function runNlpOnChunk(chunk: string) {
   const doc = nlp(chunk);
-  return {
-    people: (doc.people().json() as Array<{ text: string }>).map((p) => p.text),
-    places: (doc.places().json() as Array<{ text: string }>).map((p) => p.text),
-    orgs: (doc.organizations().json() as Array<{ text: string }>).map((o) => o.text),
-    topics: (doc.topics().json() as Array<{ text: string }>).map((t) => t.text),
-    nouns: (doc.nouns().json() as Array<{ text: string }>)
-      .map((n) => n.text)
-      .filter((n) => n.split(" ").length >= 2 && n.length > 6),
-    sentences: (doc.sentences().json() as Array<{ text: string }>).map((s) => s.text),
-  };
+
+  // People and places must be proper nouns with no verbs/prepositions
+  const people = (doc.people().json() as Array<{ text: string }>)
+    .map((p) => p.text)
+    .filter((t) => posIsValid(t, /* mustBeProper */ true));
+
+  const places = (doc.places().json() as Array<{ text: string }>)
+    .map((p) => p.text)
+    .filter((t) => posIsValid(t, true));
+
+  const orgs = (doc.organizations().json() as Array<{ text: string }>)
+    .map((o) => o.text)
+    .filter((t) => posIsValid(t, true));
+
+  // Topics may include common nouns but still must not contain verbs
+  const topics = (doc.topics().json() as Array<{ text: string }>)
+    .map((t) => t.text)
+    .filter((t) => posIsValid(t, false));
+
+  // Compound nouns for concept nodes: multi-word, no verbs
+  const nouns = (doc.nouns().json() as Array<{ text: string }>)
+    .map((n) => n.text)
+    .filter((n) => {
+      if (n.split(" ").length < 2 || n.length <= 6) return false;
+      return posIsValid(n, false);
+    });
+
+  const sentences = (doc.sentences().json() as Array<{ text: string }>).map((s) => s.text);
+
+  return { people, places, orgs, topics, nouns, sentences };
 }
+
+/* ── Main extractor ─────────────────────────────────────────────────────── */
 
 export function extractCandidatesLocally(text: string): ExtractedCandidate[] {
   const chunks: string[] = [];
@@ -201,11 +228,12 @@ export function extractCandidatesLocally(text: string): ExtractedCandidate[] {
     });
   }
 
-  const cleanedPeople: string[] = [];
+  // Expand any glued-together person spans, then dedupe
+  const expandedPeople: string[] = [];
   for (const raw of allPeople) {
-    for (const name of cleanPersonNames(raw)) cleanedPeople.push(name);
+    for (const name of splitPersonSpan(raw)) expandedPeople.push(name);
   }
-  for (const p of dedupeStrings(cleanedPeople).slice(0, 60)) addNode(p, "person", undefined, 0.85);
+  for (const p of dedupeStrings(expandedPeople).slice(0, 60)) addNode(p, "person", undefined, 0.85);
   for (const p of dedupeStrings(allPlaces).slice(0, 25)) addNode(p, "place", undefined, 0.82);
   for (const o of dedupeStrings(allOrgs).slice(0, 25)) addNode(o, "organization", undefined, 0.82);
   for (const t of dedupeStrings(allTopics).slice(0, 50)) addNode(t, "concept", undefined, 0.72);
@@ -220,8 +248,7 @@ export function extractCandidatesLocally(text: string): ExtractedCandidate[] {
     (s) => !s.includes("?") && s.length > 40 && s.length < 200
   );
   for (const s of dedupeStrings(declaratives).slice(0, 25)) {
-    const title = s.slice(0, 80).trim();
-    addNode(title, "claim", s.slice(0, 200), 0.63);
+    addNode(s.slice(0, 80).trim(), "claim", s.slice(0, 200), 0.63);
   }
 
   const addedNodes = candidates.filter((c) => c.kind === "node");
