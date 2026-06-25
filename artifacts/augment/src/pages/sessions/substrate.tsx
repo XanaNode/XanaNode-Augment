@@ -2,8 +2,6 @@ import { useGetSubstrate, getGetSubstrateQueryKey } from "@workspace/api-client-
 import { Link, useParams } from "wouter";
 import { ChevronLeft, FileJson, Package } from "lucide-react";
 import { getNodeColor } from "@/lib/node-colors";
-import JSZip from "jszip";
-
 function slugify(text: string): string {
   return text
     .toLowerCase()
@@ -109,12 +107,34 @@ export default function SessionSubstrate() {
       },
     };
 
-    const zip = new JSZip();
-    zip.file("substrate.json", JSON.stringify(manifest, null, 2));
-    zip.file("nodes.json", JSON.stringify(protocolNodes, null, 2));
-    zip.file("relationships.json", JSON.stringify(protocolRels, null, 2));
+    function encodeFile(content: string): string {
+      const bytes = new TextEncoder().encode(content);
+      let binary = "";
+      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+      return btoa(binary);
+    }
 
-    const blob = await zip.generateAsync({ type: "blob" });
+    const archiveJson = JSON.stringify({
+      kind: "xananode.substrate",
+      media_type: "application/vnd.xananode.substrate+json+gzip",
+      archive_version: "0.1.0",
+      created_at: builtAt,
+      source: {},
+      manifest,
+      files: [
+        { path: "substrate.json", encoding: "base64", content: encodeFile(JSON.stringify(manifest, null, 2)) },
+        { path: "nodes.json", encoding: "base64", content: encodeFile(JSON.stringify(protocolNodes, null, 2)) },
+        { path: "relationships.json", encoding: "base64", content: encodeFile(JSON.stringify(protocolRels, null, 2)) },
+      ],
+    });
+
+    const cs = new CompressionStream("gzip");
+    const writer = cs.writable.getWriter();
+    writer.write(new TextEncoder().encode(archiveJson));
+    writer.close();
+    const compressed = await new Response(cs.readable).arrayBuffer();
+
+    const blob = new Blob([compressed], { type: "application/octet-stream" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
