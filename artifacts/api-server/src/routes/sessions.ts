@@ -22,7 +22,7 @@ import {
   SuggestRelationshipsResponse,
   GetOverviewStatsResponse,
 } from "@workspace/api-zod";
-import { extractCandidatesFromText, fetchUrlText, parsePdfText, fetchGithubText, suggestRelationshipsForNodes, type AcceptedNodeSummary } from "../lib/extractor";
+import { extractCandidatesFromText, fetchUrlText, fetchWikipediaText, isWikipediaUrl, parsePdfText, fetchGithubText, suggestRelationshipsForNodes, type AcceptedNodeSummary } from "../lib/extractor";
 import { extractCandidatesLocally } from "../lib/local-extractor";
 import { ser } from "../lib/serialize";
 
@@ -123,7 +123,9 @@ router.post("/sessions/:id/extract", async (req, res): Promise<void> => {
     let text = session.sourceText ?? "";
 
     if (session.sourceType === "url" && session.sourceUrl) {
-      text = await fetchUrlText(session.sourceUrl);
+      text = isWikipediaUrl(session.sourceUrl)
+        ? await fetchWikipediaText(session.sourceUrl)
+        : await fetchUrlText(session.sourceUrl);
       await db
         .update(sessionsTable)
         .set({ sourceText: text })

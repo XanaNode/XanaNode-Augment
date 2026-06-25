@@ -4,7 +4,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useRef, useState, useEffect } from "react";
-import { Brain, FileText, Link as LinkIcon, Loader2, Github, Upload, X, FileUp, Check, Clock } from "lucide-react";
+import { Brain, FileText, Link as LinkIcon, Loader2, Github, Upload, X, FileUp, Check, Clock, BookOpen } from "lucide-react";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -35,14 +35,22 @@ const formSchema = z.object({
 
 type FormValues = z.infer<typeof formSchema>;
 
-function getSteps(sourceType: FormValues["sourceType"]) {
+function isWikipediaUrl(url: string): boolean {
+  return /(?:^|\.)wikipedia\.org\/wiki\//i.test(url);
+}
+
+function getSteps(sourceType: FormValues["sourceType"], sourceUrl?: string) {
   const common = [
     { id: "create", label: "Creating session" },
     { id: "extract", label: "Running extraction" },
     { id: "finalise", label: "Finalising nodes" },
   ];
   if (sourceType === "url") {
-    return [common[0], { id: "fetch", label: "Fetching web page" }, common[1], common[2]];
+    const isWiki = isWikipediaUrl(sourceUrl ?? "");
+    const fetchStep = isWiki
+      ? { id: "fetch", label: "Fetching Wikipedia via structured API" }
+      : { id: "fetch", label: "Fetching web page" };
+    return [common[0], fetchStep, common[1], common[2]];
   }
   if (sourceType === "github") {
     return [common[0], { id: "fetch", label: "Walking repository tree" }, common[1], common[2]];
@@ -138,7 +146,8 @@ export default function NewSession() {
   const sourceType = form.watch("sourceType");
   const pdfName = form.watch("pdfName");
   const isPending = createSession.isPending;
-  const steps = getSteps(sourceType);
+  const sourceUrl = form.watch("sourceUrl");
+  const steps = getSteps(sourceType, sourceUrl);
 
   useEffect(() => {
     if (!isPending) {
@@ -370,12 +379,13 @@ export default function NewSession() {
                       <FormItem>
                         <FormControl>
                           <Input
-                            placeholder="https://example.com/article"
+                            placeholder="https://example.com/article or https://en.wikipedia.org/wiki/…"
                             className="h-12"
                             style={{
                               background: "var(--xana-surface-elevated)",
-                              borderColor: "var(--xana-panel-border)",
+                              borderColor: isWikipediaUrl(field.value ?? "") ? "var(--xana-accent-border)" : "var(--xana-panel-border)",
                               color: "var(--xana-text)",
+                              transition: "border-color 0.2s",
                             }}
                             {...field}
                           />
@@ -384,9 +394,23 @@ export default function NewSession() {
                       </FormItem>
                     )}
                   />
-                  <p className="text-xs" style={{ color: "var(--xana-text-muted)" }}>
-                    The page will be fetched and its text extracted server-side.
-                  </p>
+                  {isWikipediaUrl(sourceUrl ?? "") ? (
+                    <div
+                      className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium animate-in fade-in duration-200"
+                      style={{
+                        background: "var(--xana-accent-soft)",
+                        border: "1px solid var(--xana-accent-border)",
+                        color: "var(--xana-accent)",
+                      }}
+                    >
+                      <BookOpen className="w-3.5 h-3.5 flex-none" />
+                      Wikipedia detected — will use structured MediaWiki API for clean text, internal links, and categories.
+                    </div>
+                  ) : (
+                    <p className="text-xs" style={{ color: "var(--xana-text-muted)" }}>
+                      The page will be fetched and its text extracted server-side. Wikipedia URLs are handled via structured API automatically.
+                    </p>
+                  )}
                 </TabsContent>
 
                 <TabsContent value="pdf" className="mt-0">

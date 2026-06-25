@@ -170,6 +170,95 @@ ${text.slice(0, 40000)}
   }
 }
 
+export function isWikipediaUrl(url: string): boolean {
+  return /(?:^|\.)wikipedia\.org\/wiki\//i.test(url);
+}
+
+interface WikiPage {
+  title?: string;
+  missing?: string;
+  extract?: string;
+  links?: Array<{ title: string }>;
+  categories?: Array<{ title: string }>;
+}
+interface WikiApiResponse {
+  query?: { pages?: Record<string, WikiPage> };
+}
+
+const WIKI_META_PREFIXES = [
+  "Wikipedia:", "Help:", "File:", "Template:", "Category:",
+  "Special:", "Portal:", "Talk:", "User:", "WP:",
+];
+
+export async function fetchWikipediaText(url: string): Promise<string> {
+  const match = url.match(/(?:([a-z]{2,3})\.)?wikipedia\.org\/wiki\/([^#?]+)/i);
+  if (!match) throw new Error("Not a valid Wikipedia article URL");
+
+  const lang = match[1] ?? "en";
+  const rawTitle = decodeURIComponent(match[2]).replace(/_/g, " ");
+  const apiBase = `https://${lang}.wikipedia.org/w/api.php`;
+
+  const params = new URLSearchParams({
+    action: "query",
+    titles: rawTitle,
+    prop: "extracts|links|categories",
+    explaintext: "1",
+    exsectionformat: "plain",
+    pllimit: "500",
+    cllimit: "150",
+    format: "json",
+    redirects: "1",
+  });
+
+  const resp = await fetch(`${apiBase}?${params}`, {
+    headers: { "User-Agent": "XanaNodeAugment/1.0 (https://xananode.org)" },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!resp.ok) throw new Error(`Wikipedia API error ${resp.status}`);
+
+  const data = await resp.json() as WikiApiResponse;
+  const pages = data.query?.pages ?? {};
+  const page = Object.values(pages)[0];
+  if (!page || "missing" in page) throw new Error(`Wikipedia article not found: ${rawTitle}`);
+
+  const title = page.title ?? rawTitle;
+
+  // Clean internal links — strip meta/maintenance pages
+  const links = (page.links ?? [])
+    .map((l) => l.title)
+    .filter((t) => !WIKI_META_PREFIXES.some((p) => t.startsWith(p)));
+
+  // Strip maintenance categories
+  const HIDDEN_CAT_PREFIXES = [
+    "Articles ", "CS1 ", "All ", "Pages ", "Webarchive ",
+    "Use ", "Good articles", "Featured articles",
+  ];
+  const categories = (page.categories ?? [])
+    .map((c) => c.title.replace(/^Category:/, ""))
+    .filter((c) => !HIDDEN_CAT_PREFIXES.some((p) => c.startsWith(p)));
+
+  const parts: string[] = [
+    `Wikipedia Article: ${title}`,
+    `URL: ${url}`,
+  ];
+  if (categories.length > 0) {
+    parts.push(`Categories: ${categories.slice(0, 25).join(" | ")}`);
+  }
+  parts.push("", "=== Article Text ===", (page.extract ?? "").slice(0, 200_000));
+
+  if (links.length > 0) {
+    parts.push("", "=== Related Articles (Wikipedia Internal Links) ===");
+    parts.push(links.slice(0, 300).join("\n"));
+  }
+
+  const combined = parts.join("\n");
+  logger.info(
+    { title, lang, chars: combined.length, links: links.length, cats: categories.length },
+    "Wikipedia article fetched via API"
+  );
+  return combined.slice(0, 400_000);
+}
+
 export async function fetchUrlText(url: string): Promise<string> {
   const response = await fetch(url, {
     headers: {
