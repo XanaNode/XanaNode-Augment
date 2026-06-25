@@ -17,6 +17,7 @@ import {
   Download,
   RefreshCw,
   ChevronLeft,
+  ChevronRight,
   GitMerge,
   ArrowRight,
   Sparkles,
@@ -28,11 +29,13 @@ import {
   FileSearch,
   Cpu,
   Layers,
+  LayoutList,
+  Maximize2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getNodeColor } from "@/lib/node-colors";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import type { Candidate, Session } from "@workspace/api-client-react";
 
@@ -129,6 +132,80 @@ function ExtractionProgress({ sourceType }: { sourceType?: SourceType }) {
           }}
         />
       </div>
+    </div>
+  );
+}
+
+const NODE_TYPES = [
+  "concept", "person", "place", "organization", "event",
+  "technology", "publication", "media", "community", "project",
+  "claim", "question", "source", "observation", "hypothesis",
+];
+
+function TypePicker({
+  nodeType,
+  candidateId,
+  onTypeChange,
+  isPending,
+}: {
+  nodeType: string | null | undefined;
+  candidateId: number;
+  onTypeChange: (id: number, type: string) => void;
+  isPending: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const current = nodeType ?? "concept";
+
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative flex-none">
+      <button
+        className={`text-xs font-mono font-medium px-2 py-0.5 rounded-md border flex items-center gap-1 transition-opacity ${getNodeColor(current)}`}
+        onClick={() => setOpen((v) => !v)}
+        disabled={isPending}
+        title="Change node type"
+      >
+        {current}
+        <ChevronRight className="w-3 h-3 rotate-90 opacity-60" />
+      </button>
+      {open && (
+        <div
+          className="absolute top-full left-0 mt-1 z-30 rounded-xl border overflow-y-auto shadow-2xl"
+          style={{
+            background: "var(--xana-surface)",
+            borderColor: "var(--xana-panel-border)",
+            minWidth: "160px",
+            maxHeight: "260px",
+          }}
+        >
+          {NODE_TYPES.map((type) => (
+            <button
+              key={type}
+              className="w-full text-left px-3 py-1.5 text-xs font-mono flex items-center gap-2 transition-colors hover:bg-white/5"
+              style={{ color: type === current ? "var(--xana-accent)" : "var(--xana-text)" }}
+              onClick={() => {
+                onTypeChange(candidateId, type);
+                setOpen(false);
+              }}
+            >
+              <span
+                className="inline-block w-2 h-2 rounded-full flex-none"
+                style={{ background: type === current ? "var(--xana-accent)" : "var(--xana-text-muted)" }}
+              />
+              {type}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -290,10 +367,12 @@ function RelationshipCard({
 function NodeCard({
   candidate,
   onReview,
+  onTypeChange,
   isPending,
 }: {
   candidate: Candidate;
   onReview: (id: number, status: "accepted" | "rejected") => void;
+  onTypeChange: (id: number, type: string) => void;
   isPending: boolean;
 }) {
   return (
@@ -306,11 +385,12 @@ function NodeCard({
     >
       <div className="p-4 min-w-0">
         <div className="flex items-start justify-between gap-2 mb-3">
-          <span
-            className={`text-xs font-mono font-medium px-2 py-0.5 rounded-md border flex-none ${getNodeColor(candidate.nodeType)}`}
-          >
-            {candidate.nodeType ?? candidate.kind}
-          </span>
+          <TypePicker
+            nodeType={candidate.nodeType}
+            candidateId={candidate.id}
+            onTypeChange={onTypeChange}
+            isPending={isPending}
+          />
           <span
             className="text-xs font-mono flex-none"
             style={{ color: "var(--xana-text-muted)" }}
@@ -359,8 +439,9 @@ export default function SessionWorkspace() {
   const queryClient = useQueryClient();
 
   const [filter, setFilter] = useState<"pending" | "accepted" | "rejected" | "all">("pending");
-  // Mobile: "source" | "queue"
   const [mobileTab, setMobileTab] = useState<"source" | "queue">("queue");
+  const [focusMode, setFocusMode] = useState(false);
+  const [focusIdx, setFocusIdx] = useState(0);
 
   const { data: session, isLoading: sessionLoading } = useGetSession(sessionId, {
     query: { enabled: !!sessionId, queryKey: getGetSessionQueryKey(sessionId) },
@@ -434,6 +515,17 @@ export default function SessionWorkspace() {
     );
   };
 
+  const handleTypeChange = (candidateId: number, nodeType: string) => {
+    updateCandidate.mutate(
+      { candidateId, data: { nodeType } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getListCandidatesQueryKey(sessionId) });
+        },
+      }
+    );
+  };
+
   if (sessionLoading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen gap-4" style={{ background: "var(--xana-bg)" }}>
@@ -501,24 +593,38 @@ export default function SessionWorkspace() {
             </span>
           )}
         </div>
-        <div
-          className="flex rounded-md p-0.5"
-          style={{ background: "var(--xana-surface-elevated)" }}
-        >
-          {(["pending", "accepted", "rejected", "all"] as const).map((f) => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              className="px-2.5 py-1 text-[0.7rem] font-medium rounded-sm capitalize transition-all"
-              style={{
-                background: filter === f ? "var(--xana-surface)" : "transparent",
-                color: filter === f ? "var(--xana-text)" : "var(--xana-text-muted)",
-                boxShadow: filter === f ? "0 1px 2px rgba(0,0,0,0.3)" : "none",
-              }}
-            >
-              {f}
-            </button>
-          ))}
+        <div className="flex items-center gap-2">
+          <div
+            className="flex rounded-md p-0.5"
+            style={{ background: "var(--xana-surface-elevated)" }}
+          >
+            {(["pending", "accepted", "rejected", "all"] as const).map((f) => (
+              <button
+                key={f}
+                onClick={() => { setFilter(f); setFocusIdx(0); }}
+                className="px-2.5 py-1 text-[0.7rem] font-medium rounded-sm capitalize transition-all"
+                style={{
+                  background: filter === f ? "var(--xana-surface)" : "transparent",
+                  color: filter === f ? "var(--xana-text)" : "var(--xana-text-muted)",
+                  boxShadow: filter === f ? "0 1px 2px rgba(0,0,0,0.3)" : "none",
+                }}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={() => { setFocusMode((v) => !v); setFocusIdx(0); }}
+            className="p-1.5 rounded-md transition-all"
+            title={focusMode ? "Switch to list view" : "Focus one card at a time"}
+            style={{
+              background: focusMode ? "var(--xana-accent-soft)" : "transparent",
+              color: focusMode ? "var(--xana-accent)" : "var(--xana-text-muted)",
+              border: `1px solid ${focusMode ? "var(--xana-accent-border)" : "transparent"}`,
+            }}
+          >
+            {focusMode ? <LayoutList className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+          </button>
         </div>
       </div>
 
@@ -561,17 +667,73 @@ export default function SessionWorkspace() {
       )}
 
       <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
-        <div className="p-3 md:p-4 space-y-3 pb-20 w-full min-w-0">
-          {candidatesLoading || session.status === "extracting" ? (
+        {candidatesLoading || session.status === "extracting" ? (
+          <div className="p-3 md:p-4">
             <ExtractionProgress sourceType={session.sourceType} />
-          ) : filteredCandidates.length === 0 ? (
-            <div className="text-center py-20" style={{ color: "var(--xana-text-muted)" }}>
-              <p className="italic" style={{ fontFamily: "var(--app-font-serif)", fontSize: "1.1rem" }}>
-                No {filter !== "all" ? filter : ""} candidates found.
-              </p>
-            </div>
-          ) : (
-            filteredCandidates.map((candidate) =>
+          </div>
+        ) : filteredCandidates.length === 0 ? (
+          <div className="text-center py-20" style={{ color: "var(--xana-text-muted)" }}>
+            <p className="italic" style={{ fontFamily: "var(--app-font-serif)", fontSize: "1.1rem" }}>
+              No {filter !== "all" ? filter : ""} candidates found.
+            </p>
+          </div>
+        ) : focusMode ? (
+          /* ── Focus mode: one card at a time ── */
+          (() => {
+            const safeIdx = Math.min(focusIdx, filteredCandidates.length - 1);
+            const card = filteredCandidates[safeIdx];
+            return (
+              <div className="flex flex-col h-full">
+                {/* nav bar */}
+                <div
+                  className="flex-none flex items-center justify-between px-4 py-2 border-b"
+                  style={{ borderColor: "var(--xana-panel-border)" }}
+                >
+                  <button
+                    disabled={safeIdx === 0}
+                    onClick={() => setFocusIdx((i) => Math.max(0, i - 1))}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-md text-xs transition-all disabled:opacity-30"
+                    style={{ color: "var(--xana-text-muted)", background: "transparent" }}
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" /> Prev
+                  </button>
+                  <span className="text-xs font-mono" style={{ color: "var(--xana-text-muted)" }}>
+                    {safeIdx + 1} / {filteredCandidates.length}
+                  </span>
+                  <button
+                    disabled={safeIdx >= filteredCandidates.length - 1}
+                    onClick={() => setFocusIdx((i) => Math.min(filteredCandidates.length - 1, i + 1))}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-md text-xs transition-all disabled:opacity-30"
+                    style={{ color: "var(--xana-text-muted)", background: "transparent" }}
+                  >
+                    Next <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                {/* card */}
+                <div className="flex-1 p-4">
+                  {card && (card.kind === "relationship" ? (
+                    <RelationshipCard
+                      candidate={card}
+                      allCandidates={allCandidates}
+                      onReview={handleReview}
+                      isPending={updateCandidate.isPending}
+                    />
+                  ) : (
+                    <NodeCard
+                      candidate={card}
+                      onReview={handleReview}
+                      onTypeChange={handleTypeChange}
+                      isPending={updateCandidate.isPending}
+                    />
+                  ))}
+                </div>
+              </div>
+            );
+          })()
+        ) : (
+          /* ── List mode ── */
+          <div className="p-3 md:p-4 space-y-3 pb-20 w-full min-w-0">
+            {filteredCandidates.map((candidate) =>
               candidate.kind === "relationship" ? (
                 <RelationshipCard
                   key={candidate.id}
@@ -585,12 +747,13 @@ export default function SessionWorkspace() {
                   key={candidate.id}
                   candidate={candidate}
                   onReview={handleReview}
+                  onTypeChange={handleTypeChange}
                   isPending={updateCandidate.isPending}
                 />
               )
-            )
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

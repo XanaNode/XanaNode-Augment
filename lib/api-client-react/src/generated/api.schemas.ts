@@ -126,6 +126,8 @@ export const CandidateUpdateStatus = {
 
 export interface CandidateUpdate {
   status?: CandidateUpdateStatus;
+  /** @nullable */
+  nodeType?: string | null;
   title?: string;
   /** @nullable */
   summary?: string | null;

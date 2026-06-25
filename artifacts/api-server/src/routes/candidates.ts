@@ -36,6 +36,7 @@ router.patch("/candidates/:candidateId", async (req, res): Promise<void> => {
 
   const updateData: Partial<typeof candidatesTable.$inferSelect> = {};
   if (body.data.status !== undefined) updateData.status = body.data.status;
+  if (body.data.nodeType !== undefined) updateData.nodeType = body.data.nodeType;
   if (body.data.title !== undefined) updateData.title = body.data.title;
   if (body.data.summary !== undefined) updateData.summary = body.data.summary;
   if (body.data.reviewNote !== undefined)

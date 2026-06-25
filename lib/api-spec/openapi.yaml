@@ -405,6 +405,8 @@ components:
         status:
           type: string
           enum: [pending, accepted, rejected]
+        nodeType:
+          type: ["string", "null"]
         title:
           type: string
         summary:

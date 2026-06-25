@@ -178,6 +178,7 @@ export const UpdateCandidateParams = zod.object({
 
 export const UpdateCandidateBody = zod.object({
   "status": zod.enum(['pending', 'accepted', 'rejected']).optional(),
+  "nodeType": zod.string().nullish(),
   "title": zod.string().optional(),
   "summary": zod.string().nullish(),
   "reviewNote": zod.string().nullish()
