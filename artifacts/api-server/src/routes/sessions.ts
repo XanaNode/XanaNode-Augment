@@ -23,6 +23,7 @@ import {
   GetOverviewStatsResponse,
 } from "@workspace/api-zod";
 import { extractCandidatesFromText, fetchUrlText, parsePdfText, fetchGithubText, suggestRelationshipsForNodes, type AcceptedNodeSummary } from "../lib/extractor";
+import { extractCandidatesLocally } from "../lib/local-extractor";
 import { ser } from "../lib/serialize";
 
 const router: IRouter = Router();
@@ -150,7 +151,10 @@ router.post("/sessions/:id/extract", async (req, res): Promise<void> => {
       return;
     }
 
-    const extracted = await extractCandidatesFromText(text);
+    const apiKey = req.headers["x-api-key"] as string | undefined;
+    const extracted = apiKey
+      ? await extractCandidatesFromText(text, apiKey)
+      : extractCandidatesLocally(text);
 
     const nodeCandidates = extracted.filter((c) => c.kind === "node");
     const relCandidates = extracted.filter((c) => c.kind === "relationship");
@@ -434,7 +438,10 @@ router.post("/sessions/:id/suggest-relationships", async (req, res): Promise<voi
   }));
 
   try {
-    const suggested = await suggestRelationshipsForNodes(nodeSummaries);
+    const apiKey = req.headers["x-api-key"] as string | undefined;
+    const suggested = apiKey
+      ? await suggestRelationshipsForNodes(nodeSummaries, apiKey)
+      : [];
 
     if (suggested.length > 0) {
       await db.insert(candidatesTable).values(

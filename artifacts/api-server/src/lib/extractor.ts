@@ -1,4 +1,5 @@
 import { anthropic } from "@workspace/integrations-anthropic-ai";
+import Anthropic from "@anthropic-ai/sdk";
 import { logger } from "./logger";
 import pdfParse from "pdf-parse";
 
@@ -48,9 +49,18 @@ const RELATIONSHIP_TYPES = [
   "parallel_to",
 ];
 
+function makeClient(apiKey?: string) {
+  if (apiKey) {
+    return new Anthropic({ apiKey, baseURL: "https://api.anthropic.com" });
+  }
+  return anthropic;
+}
+
 export async function extractCandidatesFromText(
-  text: string
+  text: string,
+  apiKey?: string
 ): Promise<ExtractedCandidate[]> {
+  const client = makeClient(apiKey);
   const prompt = `You are a XanaNode knowledge extraction assistant. Your task is to analyze the provided source text and extract structured knowledge candidates compatible with the XanaNode protocol.
 
 XanaNode is a protocol for independently authored knowledge substrates that preserve relationships, provenance, lineage, disagreement, and addressable fragments.
@@ -102,7 +112,7 @@ ${text.slice(0, 12000)}
 ---`;
 
   try {
-    const message = await anthropic.messages.create({
+    const message = await client.messages.create({
       model: "claude-sonnet-4-6",
       max_tokens: 8192,
       messages: [{ role: "user", content: prompt }],
@@ -202,8 +212,10 @@ export interface SuggestedRelationship {
 }
 
 export async function suggestRelationshipsForNodes(
-  nodes: AcceptedNodeSummary[]
+  nodes: AcceptedNodeSummary[],
+  apiKey?: string
 ): Promise<SuggestedRelationship[]> {
+  const client = makeClient(apiKey);
   if (nodes.length < 2) return [];
 
   const nodeList = nodes
@@ -240,7 +252,7 @@ Rules:
 
 Return ONLY a JSON array. No markdown, no explanation.`;
 
-  const message = await anthropic.messages.create({
+  const message = await client.messages.create({
     model: "claude-sonnet-4-6",
     max_tokens: 4096,
     messages: [{ role: "user", content: prompt }],

@@ -1,12 +1,16 @@
 import { Link, useLocation } from "wouter";
-import { BookOpen, Home, Library, Plus, Menu, X, PanelLeftClose, PanelLeft } from "lucide-react";
+import { BookOpen, Home, Library, Plus, Menu, X, PanelLeftClose, PanelLeft, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
+import { ApiKeyModal } from "@/components/ApiKeyModal";
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  const hasKey = Boolean(localStorage.getItem("xana_api_key"));
 
   const links = [
     { href: "/", label: "Workbench", icon: Home },
@@ -57,6 +61,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen" style={{ background: "var(--xana-bg)", color: "var(--xana-text)" }}>
+      <ApiKeyModal open={settingsOpen} onOpenChange={setSettingsOpen} />
+
       {/* Desktop sidebar */}
       <aside
         className="hidden md:flex flex-none flex-col border-r transition-all duration-200"
@@ -114,6 +120,35 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <nav className={cn("flex-1 px-2 py-4 space-y-1", collapsed && "flex flex-col items-center")}>
           <NavLinks showLabels={!collapsed} />
         </nav>
+
+        {/* Settings footer */}
+        <div
+          className={cn("flex-none border-t px-2 py-3", collapsed ? "flex justify-center" : "")}
+          style={{ borderColor: "var(--xana-panel-border)" }}
+        >
+          <button
+            onClick={() => setSettingsOpen(true)}
+            title="Extraction settings"
+            className={cn(
+              "flex items-center gap-2.5 px-3 py-2 rounded-md text-xs transition-colors w-full",
+              collapsed ? "justify-center px-2" : "",
+              "text-[var(--xana-text-muted)] hover:bg-white/5 hover:text-[var(--xana-text)]"
+            )}
+          >
+            <div className="relative flex-none">
+              <Settings className="w-4 h-4" />
+              {hasKey && (
+                <span
+                  className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full"
+                  style={{ background: "var(--xana-accent)" }}
+                />
+              )}
+            </div>
+            {!collapsed && (
+              <span>{hasKey ? "AI mode (your key)" : "Local NLP mode"}</span>
+            )}
+          </button>
+        </div>
       </aside>
 
       {/* Mobile top bar */}
@@ -135,14 +170,30 @@ export function Shell({ children }: { children: React.ReactNode }) {
             XanaNode
           </span>
         </div>
-        <button
-          onClick={() => setMobileOpen(!mobileOpen)}
-          className="p-2 rounded-md"
-          style={{ color: "var(--xana-text-muted)" }}
-          aria-label="Toggle menu"
-        >
-          {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => setSettingsOpen(true)}
+            className="p-2 rounded-md relative"
+            style={{ color: "var(--xana-text-muted)" }}
+            aria-label="Settings"
+          >
+            <Settings className="w-4 h-4" />
+            {hasKey && (
+              <span
+                className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full"
+                style={{ background: "var(--xana-accent)" }}
+              />
+            )}
+          </button>
+          <button
+            onClick={() => setMobileOpen(!mobileOpen)}
+            className="p-2 rounded-md"
+            style={{ color: "var(--xana-text-muted)" }}
+            aria-label="Toggle menu"
+          >
+            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
       </div>
 
       {/* Mobile drawer */}
