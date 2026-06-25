@@ -5,7 +5,9 @@ import "./index.css";
 
 setExtraHeadersGetter(() => {
   const key = localStorage.getItem("xana_api_key") ?? "";
-  return key ? { "x-api-key": key } : {};
+  const headers: Record<string, string> = {};
+  if (key) headers["x-api-key"] = key;
+  return headers;
 });
 
 createRoot(document.getElementById("root")!).render(<App />);

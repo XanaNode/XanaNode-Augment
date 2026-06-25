@@ -1,7 +1,28 @@
 import { useGetSubstrate, getGetSubstrateQueryKey } from "@workspace/api-client-react";
 import { Link, useParams } from "wouter";
-import { ChevronLeft, FileJson } from "lucide-react";
+import { ChevronLeft, FileJson, Package } from "lucide-react";
 import { getNodeColor } from "@/lib/node-colors";
+import JSZip from "jszip";
+
+function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^\w\s-]/g, "")
+    .trim()
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .substring(0, 60);
+}
+
+function toProtocolNodeId(rawId: string, type: string, title: string): string {
+  return `augment:${type}/${slugify(title)}`;
+}
+
+function toProtocolRelId(fromProtocolId: string, type: string, toProtocolId: string): string {
+  const fromSlug = fromProtocolId.split("/").pop() ?? "from";
+  const toSlug = toProtocolId.split("/").pop() ?? "to";
+  return `augment:relationship/${fromSlug}--${type}--${toSlug}`;
+}
 
 export default function SessionSubstrate() {
   const { id } = useParams();
@@ -10,13 +31,94 @@ export default function SessionSubstrate() {
     query: { enabled: !!sessionId, queryKey: getGetSubstrateQueryKey(sessionId) },
   });
 
-  const handleExport = () => {
+  const handleExportJson = () => {
     if (!substrate) return;
     const blob = new Blob([JSON.stringify(substrate, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
     a.download = `substrate-${sessionId}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportSubstrate = async () => {
+    if (!substrate) return;
+
+    const builtAt = new Date().toISOString();
+    const nsId = `augment.session-${sessionId}`;
+
+    const rawIdToProtocolId = new Map<string, string>();
+    for (const node of substrate.nodes) {
+      rawIdToProtocolId.set(node.id, toProtocolNodeId(node.id, node.type ?? "concept", node.title));
+    }
+
+    const protocolNodes = substrate.nodes.map((node) => {
+      const protocolId = rawIdToProtocolId.get(node.id)!;
+      const embeddedRels = substrate.relationships
+        .filter((r) => r.from === node.id)
+        .map((r) => {
+          const toProtocol = rawIdToProtocolId.get(r.to);
+          return toProtocol
+            ? { to: toProtocol, type: r.type, title: r.title ?? undefined }
+            : null;
+        })
+        .filter(Boolean);
+
+      return {
+        id: protocolId,
+        title: node.title,
+        type: node.type ?? "concept",
+        summary: node.summary ?? undefined,
+        importance: 3,
+        ...(node.sourceFragment ? { source_fragment: node.sourceFragment } : {}),
+        relationships: embeddedRels,
+      };
+    });
+
+    const protocolRels = substrate.relationships
+      .map((rel) => {
+        const fromProtocol = rawIdToProtocolId.get(rel.from);
+        const toProtocol = rawIdToProtocolId.get(rel.to);
+        if (!fromProtocol || !toProtocol) return null;
+        return {
+          id: toProtocolRelId(fromProtocol, rel.type, toProtocol),
+          from: fromProtocol,
+          to: toProtocol,
+          type: rel.type,
+          ...(rel.title ? { title: rel.title } : {}),
+        };
+      })
+      .filter(Boolean);
+
+    const manifest = {
+      id: nsId,
+      name: substrate.sessionTitle,
+      version: "1.0.0",
+      namespace: "augment",
+      schema_version: "xananode-core@0.5.0",
+      description: `XanaNode substrate exported from Augment session: ${substrate.sessionTitle}`,
+      repository: { type: "local", url: "local", default_branch: "main" },
+      pack: {
+        mode: "imported",
+        built_by: "xananode-augment",
+        portable: true,
+        built_at: builtAt,
+      },
+    };
+
+    const zip = new JSZip();
+    zip.file("substrate.json", JSON.stringify(manifest, null, 2));
+    zip.file("nodes.json", JSON.stringify(protocolNodes, null, 2));
+    zip.file("relationships.json", JSON.stringify(protocolRels, null, 2));
+
+    const blob = await zip.generateAsync({ type: "blob" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${slugify(substrate.sessionTitle) || `session-${sessionId}`}.substrate`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -70,17 +172,31 @@ export default function SessionSubstrate() {
             Exported knowledge from "{substrate.sessionTitle}"
           </p>
         </div>
-        <button
-          onClick={handleExport}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors self-start"
-          style={{
-            background: "var(--xana-accent)",
-            color: "#04201a",
-          }}
-        >
-          <FileJson className="w-4 h-4" />
-          Export JSON
-        </button>
+        <div className="flex items-center gap-2 flex-wrap self-start">
+          <button
+            onClick={handleExportSubstrate}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors"
+            style={{
+              background: "var(--xana-accent)",
+              color: "#04201a",
+            }}
+          >
+            <Package className="w-4 h-4" />
+            Export .substrate
+          </button>
+          <button
+            onClick={handleExportJson}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors"
+            style={{
+              background: "var(--xana-surface-elevated)",
+              color: "var(--xana-text-muted)",
+              border: "1px solid var(--xana-panel-border)",
+            }}
+          >
+            <FileJson className="w-4 h-4" />
+            Export JSON
+          </button>
+        </div>
       </div>
 
       {substrate.nodes.length === 0 ? (
@@ -152,7 +268,7 @@ export default function SessionSubstrate() {
                       className="text-[0.6rem] font-mono mt-3"
                       style={{ color: "var(--xana-text-muted)", opacity: 0.5 }}
                     >
-                      {node.uri}
+                      {toProtocolNodeId(node.id, node.type ?? "concept", node.title)}
                     </p>
                   </div>
                 ))}
