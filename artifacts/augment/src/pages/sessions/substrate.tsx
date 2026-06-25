@@ -1,15 +1,14 @@
 import { useGetSubstrate, getGetSubstrateQueryKey } from "@workspace/api-client-react";
 import { Link, useParams } from "wouter";
-import { ChevronLeft, Download, FileJson } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { ChevronLeft, FileJson } from "lucide-react";
 import { getNodeColor } from "@/lib/node-colors";
 
 export default function SessionSubstrate() {
   const { id } = useParams();
   const sessionId = Number(id);
-  const { data: substrate, isLoading } = useGetSubstrate(sessionId, { query: { enabled: !!sessionId, queryKey: getGetSubstrateQueryKey(sessionId) } });
+  const { data: substrate, isLoading } = useGetSubstrate(sessionId, {
+    query: { enabled: !!sessionId, queryKey: getGetSubstrateQueryKey(sessionId) },
+  });
 
   const handleExport = () => {
     if (!substrate) return;
@@ -24,62 +23,138 @@ export default function SessionSubstrate() {
     URL.revokeObjectURL(url);
   };
 
-  if (isLoading) return <div className="p-8 text-center">Loading substrate...</div>;
-  if (!substrate) return <div className="p-8 text-center">Substrate not found</div>;
+  if (isLoading) {
+    return (
+      <div className="p-10 text-center" style={{ color: "var(--xana-text-muted)" }}>
+        Loading substrate…
+      </div>
+    );
+  }
+  if (!substrate) {
+    return (
+      <div className="p-10 text-center" style={{ color: "var(--xana-text-muted)" }}>
+        Substrate not found
+      </div>
+    );
+  }
 
-  const nodesByType = substrate.nodes.reduce((acc, node) => {
-    const type = node.type || 'unknown';
-    if (!acc[type]) acc[type] = [];
-    acc[type].push(node);
-    return acc;
-  }, {} as Record<string, typeof substrate.nodes>);
+  const nodesByType = substrate.nodes.reduce(
+    (acc, node) => {
+      const type = node.type || "unknown";
+      if (!acc[type]) acc[type] = [];
+      acc[type].push(node);
+      return acc;
+    },
+    {} as Record<string, typeof substrate.nodes>
+  );
 
   return (
-    <div className="max-w-5xl mx-auto p-8 w-full animate-in fade-in duration-500">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+    <div className="max-w-5xl mx-auto p-6 md:p-10 w-full animate-in fade-in duration-500">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
         <div>
-          <Link href={`/sessions/${sessionId}`} className="text-sm text-muted-foreground hover:text-foreground flex items-center gap-1 mb-4">
+          <Link
+            href={`/sessions/${sessionId}`}
+            className="text-sm flex items-center gap-1 mb-4 transition-colors"
+            style={{ color: "var(--xana-text-muted)" }}
+          >
             <ChevronLeft className="w-4 h-4" /> Back to workspace
           </Link>
-          <h1 className="text-4xl font-serif font-medium text-foreground tracking-tight">Structured Substrate</h1>
-          <p className="text-muted-foreground mt-2 font-sans">
+          <h1
+            className="text-4xl font-bold tracking-tight"
+            style={{ fontFamily: "var(--app-font-serif)" }}
+          >
+            Structured Substrate
+          </h1>
+          <p className="mt-2 text-sm" style={{ color: "var(--xana-text-muted)" }}>
             Exported knowledge from "{substrate.sessionTitle}"
           </p>
         </div>
-        <Button onClick={handleExport} className="gap-2 shadow-sm">
+        <button
+          onClick={handleExport}
+          className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors self-start"
+          style={{
+            background: "var(--xana-accent)",
+            color: "#04201a",
+          }}
+        >
           <FileJson className="w-4 h-4" />
           Export JSON
-        </Button>
+        </button>
       </div>
 
       {substrate.nodes.length === 0 ? (
-        <Card className="bg-card/50 border-dashed">
-          <CardContent className="p-12 text-center">
-            <p className="text-muted-foreground font-serif text-lg">No accepted nodes yet.</p>
-            <p className="text-sm mt-2">Go back to the workspace and accept some candidate nodes first.</p>
-          </CardContent>
-        </Card>
+        <div
+          className="rounded-2xl border border-dashed p-16 text-center"
+          style={{ borderColor: "var(--xana-panel-border)", color: "var(--xana-text-muted)" }}
+        >
+          <p
+            className="text-lg italic mb-2"
+            style={{ fontFamily: "var(--app-font-serif)" }}
+          >
+            No accepted nodes yet.
+          </p>
+          <p className="text-sm">Go back to the workspace and accept some candidate nodes first.</p>
+        </div>
       ) : (
         <div className="space-y-12">
           {Object.entries(nodesByType).map(([type, nodes]) => (
             <div key={type}>
-              <h2 className="text-xl font-serif font-medium mb-4 flex items-center gap-3 capitalize border-b border-border pb-2">
-                <Badge className={`font-mono text-sm shadow-none ${getNodeColor(type)}`}>{type.replace('_', ' ')}</Badge>
-                <span className="text-muted-foreground text-sm font-sans font-normal">{nodes.length} items</span>
-              </h2>
+              <div
+                className="flex items-center gap-3 mb-4 pb-3 border-b"
+                style={{ borderColor: "var(--xana-panel-border)" }}
+              >
+                <span
+                  className={`text-xs font-mono font-medium px-2 py-1 rounded-md border capitalize ${getNodeColor(type)}`}
+                >
+                  {type.replace("_", " ")}
+                </span>
+                <span className="text-sm" style={{ color: "var(--xana-text-muted)" }}>
+                  {nodes.length} {nodes.length === 1 ? "node" : "nodes"}
+                </span>
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {nodes.map(node => (
-                  <Card key={node.id} className="bg-card shadow-sm">
-                    <CardContent className="p-5">
-                      <h3 className="font-serif font-medium text-lg leading-tight mb-2">{node.title}</h3>
-                      {node.summary && <p className="text-sm text-foreground/80 mb-3">{node.summary}</p>}
-                      {node.sourceFragment && (
-                        <blockquote className="border-l-2 border-primary/20 pl-3 py-0.5 text-xs font-serif italic text-muted-foreground bg-muted/30">
-                          "{node.sourceFragment}"
-                        </blockquote>
-                      )}
-                    </CardContent>
-                  </Card>
+                {nodes.map((node) => (
+                  <div
+                    key={node.id}
+                    className="rounded-xl border p-5"
+                    style={{
+                      background: "var(--xana-surface)",
+                      borderColor: "var(--xana-panel-border)",
+                    }}
+                  >
+                    <h3
+                      className="font-semibold text-lg leading-snug mb-2"
+                      style={{ fontFamily: "var(--app-font-serif)", color: "var(--xana-text)" }}
+                    >
+                      {node.title}
+                    </h3>
+                    {node.summary && (
+                      <p className="text-sm leading-relaxed mb-3" style={{ color: "var(--xana-text-muted)" }}>
+                        {node.summary}
+                      </p>
+                    )}
+                    {node.sourceFragment && (
+                      <blockquote
+                        className="border-l-2 pl-4 py-1 text-xs italic rounded-r-md"
+                        style={{
+                          borderColor: "var(--xana-accent-border)",
+                          background: "var(--xana-accent-soft)",
+                          color: "var(--xana-text-muted)",
+                          fontFamily: "var(--app-font-serif)",
+                        }}
+                      >
+                        "{node.sourceFragment}"
+                      </blockquote>
+                    )}
+                    <p
+                      className="text-[0.6rem] font-mono mt-3"
+                      style={{ color: "var(--xana-text-muted)", opacity: 0.5 }}
+                    >
+                      {node.uri}
+                    </p>
+                  </div>
                 ))}
               </div>
             </div>
@@ -87,25 +162,82 @@ export default function SessionSubstrate() {
 
           {substrate.relationships.length > 0 && (
             <div>
-              <h2 className="text-xl font-serif font-medium mb-4 border-b border-border pb-2">Relationships</h2>
-              <div className="bg-card rounded-lg border border-border overflow-hidden">
+              <div
+                className="flex items-center gap-3 mb-4 pb-3 border-b"
+                style={{ borderColor: "var(--xana-panel-border)" }}
+              >
+                <span
+                  className="text-xs font-mono font-medium px-2 py-1 rounded-md border"
+                  style={{
+                    background: "rgba(236,72,153,0.12)",
+                    color: "#ec4899",
+                    borderColor: "rgba(236,72,153,0.3)",
+                  }}
+                >
+                  relationship
+                </span>
+                <span className="text-sm" style={{ color: "var(--xana-text-muted)" }}>
+                  {substrate.relationships.length} links
+                </span>
+              </div>
+
+              <div
+                className="rounded-xl border overflow-hidden"
+                style={{
+                  background: "var(--xana-surface)",
+                  borderColor: "var(--xana-panel-border)",
+                }}
+              >
                 <table className="w-full text-sm text-left">
-                  <thead className="bg-muted/50 font-medium text-muted-foreground">
-                    <tr>
-                      <th className="px-4 py-3 border-b">From</th>
-                      <th className="px-4 py-3 border-b">Type</th>
-                      <th className="px-4 py-3 border-b">To</th>
+                  <thead>
+                    <tr
+                      className="text-xs font-medium uppercase tracking-wider"
+                      style={{
+                        background: "var(--xana-surface-elevated)",
+                        color: "var(--xana-text-muted)",
+                        borderBottom: "1px solid var(--xana-panel-border)",
+                      }}
+                    >
+                      <th className="px-4 py-3">From</th>
+                      <th className="px-4 py-3">Type</th>
+                      <th className="px-4 py-3">To</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border">
-                    {substrate.relationships.map(rel => {
-                      const fromNode = substrate.nodes.find(n => n.id === rel.from);
-                      const toNode = substrate.nodes.find(n => n.id === rel.to);
+                  <tbody>
+                    {substrate.relationships.map((rel) => {
+                      const fromNode = substrate.nodes.find((n) => n.id === rel.from);
+                      const toNode = substrate.nodes.find((n) => n.id === rel.to);
                       return (
-                        <tr key={rel.id} className="hover:bg-muted/20">
-                          <td className="px-4 py-3 font-serif truncate max-w-[200px]" title={fromNode?.title}>{fromNode?.title || rel.from}</td>
-                          <td className="px-4 py-3"><Badge variant="outline" className="font-mono text-[10px]">{rel.type}</Badge></td>
-                          <td className="px-4 py-3 font-serif truncate max-w-[200px]" title={toNode?.title}>{toNode?.title || rel.to}</td>
+                        <tr
+                          key={rel.id}
+                          className="border-t"
+                          style={{ borderColor: "var(--xana-panel-border)" }}
+                        >
+                          <td
+                            className="px-4 py-3 truncate max-w-[180px]"
+                            style={{ fontFamily: "var(--app-font-serif)", color: "var(--xana-text)" }}
+                            title={fromNode?.title}
+                          >
+                            {fromNode?.title || rel.from}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span
+                              className="text-[0.65rem] font-mono px-1.5 py-0.5 rounded"
+                              style={{
+                                background: "rgba(236,72,153,0.1)",
+                                color: "#ec4899",
+                              }}
+                            >
+                              {rel.type}
+                            </span>
+                          </td>
+                          <td
+                            className="px-4 py-3 truncate max-w-[180px]"
+                            style={{ fontFamily: "var(--app-font-serif)", color: "var(--xana-text)" }}
+                            title={toNode?.title}
+                          >
+                            {toNode?.title || rel.to}
+                          </td>
                         </tr>
                       );
                     })}

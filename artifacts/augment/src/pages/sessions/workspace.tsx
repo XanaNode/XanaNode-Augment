@@ -20,32 +20,81 @@ import {
   GitMerge,
   ArrowRight,
   Sparkles,
+  FileText,
+  ListChecks,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Progress } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getNodeColor } from "@/lib/node-colors";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import type { Candidate } from "@workspace/api-client-react";
 
-const RELATIONSHIP_COLORS: Record<string, string> = {
-  influences:    "bg-violet-100 text-violet-800 dark:bg-violet-900/30 dark:text-violet-300",
-  contradicts:   "bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-300",
-  supports:      "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300",
-  cites:         "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300",
-  defines:       "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300",
-  explains:      "bg-sky-100 text-sky-800 dark:bg-sky-900/30 dark:text-sky-300",
-  questions:     "bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300",
-  authored:      "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300",
-  mentions:      "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-  related_to:    "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300",
-  responds_to:   "bg-teal-100 text-teal-800 dark:bg-teal-900/30 dark:text-teal-300",
-  extends:       "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300",
-  parallel_to:   "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/30 dark:text-cyan-300",
+const RELATIONSHIP_COLORS: Record<string, { bg: string; color: string }> = {
+  influences:   { bg: "rgba(167,139,250,0.12)", color: "#a78bfa" },
+  contradicts:  { bg: "rgba(255,107,107,0.12)", color: "#ff6b6b" },
+  supports:     { bg: "rgba(85,214,190,0.12)",  color: "#55d6be" },
+  cites:        { bg: "rgba(139,211,255,0.15)", color: "#8bd3ff" },
+  defines:      { bg: "rgba(255,209,102,0.14)", color: "#ffd166" },
+  explains:     { bg: "rgba(6,182,212,0.12)",   color: "#06b6d4" },
+  questions:    { bg: "rgba(251,133,0,0.12)",   color: "#fb8500" },
+  authored:     { bg: "rgba(139,211,255,0.15)", color: "#8bd3ff" },
+  mentions:     { bg: "rgba(148,163,184,0.1)",  color: "#94a3b8" },
+  related_to:   { bg: "rgba(148,163,184,0.1)",  color: "#94a3b8" },
+  responds_to:  { bg: "rgba(85,214,190,0.12)",  color: "#55d6be" },
+  extends:      { bg: "rgba(240,171,252,0.12)", color: "#f0abfc" },
+  parallel_to:  { bg: "rgba(6,182,212,0.12)",   color: "#06b6d4" },
 };
+
+function ReviewFooter({
+  candidate,
+  onReview,
+  isPending,
+}: {
+  candidate: Candidate;
+  onReview: (id: number, status: "accepted" | "rejected") => void;
+  isPending: boolean;
+}) {
+  return (
+    <div
+      className="border-t flex items-center justify-between px-4 py-2.5"
+      style={{ borderColor: "var(--xana-panel-border)", background: "rgba(0,0,0,0.15)" }}
+    >
+      <div className="text-xs font-mono" style={{ color: "var(--xana-text-muted)" }}>
+        {candidate.status !== "pending" && (
+          <span className="capitalize">{candidate.status}</span>
+        )}
+      </div>
+      <div className="flex gap-2">
+        <button
+          disabled={isPending}
+          onClick={() => onReview(candidate.id, "rejected")}
+          className="flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-medium transition-all"
+          style={{
+            background: candidate.status === "rejected" ? "rgba(255,107,107,0.2)" : "transparent",
+            color: candidate.status === "rejected" ? "#ff6b6b" : "var(--xana-text-muted)",
+            border: `1px solid ${candidate.status === "rejected" ? "rgba(255,107,107,0.4)" : "transparent"}`,
+          }}
+        >
+          <X className="w-3.5 h-3.5" /> Reject
+        </button>
+        <button
+          disabled={isPending}
+          onClick={() => onReview(candidate.id, "accepted")}
+          className="flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-medium transition-all"
+          style={{
+            background: candidate.status === "accepted" ? "var(--xana-accent-soft)" : "transparent",
+            color: candidate.status === "accepted" ? "var(--xana-accent)" : "var(--xana-text-muted)",
+            border: `1px solid ${candidate.status === "accepted" ? "var(--xana-accent-border)" : "transparent"}`,
+          }}
+        >
+          <Check className="w-3.5 h-3.5" /> Accept
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function RelationshipCard({
   candidate,
@@ -65,85 +114,73 @@ function RelationshipCard({
     ? allCandidates.find((c) => c.id === candidate.toCandidateId)
     : null;
 
-  const relColor =
-    RELATIONSHIP_COLORS[candidate.relationshipType ?? ""] ??
-    "bg-gray-100 text-gray-700";
+  const relStyle = RELATIONSHIP_COLORS[candidate.relationshipType ?? ""] ?? {
+    bg: "rgba(148,163,184,0.1)",
+    color: "#94a3b8",
+  };
 
   return (
-    <div className="group relative bg-card border border-border shadow-sm rounded-lg overflow-hidden transition-all hover:shadow-md hover:border-primary/20">
-      <div className="p-5">
+    <div
+      className="rounded-xl border overflow-hidden transition-all duration-200"
+      style={{
+        background: "var(--xana-surface)",
+        borderColor: "var(--xana-panel-border)",
+      }}
+    >
+      <div className="p-4">
         <div className="flex items-start justify-between mb-3">
-          <Badge className={`font-mono text-xs font-medium shadow-none ${relColor}`}>
+          <span
+            className="text-xs font-mono font-medium px-2 py-0.5 rounded-md"
+            style={{ background: relStyle.bg, color: relStyle.color }}
+          >
             {candidate.relationshipType ?? "relationship"}
-          </Badge>
-          <div className="text-xs text-muted-foreground font-mono" title="Confidence">
+          </span>
+          <span
+            className="text-xs font-mono"
+            style={{ color: "var(--xana-text-muted)" }}
+            title="Confidence"
+          >
             {(candidate.confidence * 100).toFixed(0)}%
-          </div>
+          </span>
         </div>
 
-        {/* From → To nodes */}
         {(fromNode || toNode) && (
           <div className="flex items-center gap-2 mb-3 text-sm">
             {fromNode && (
-              <span className="font-medium text-foreground/90 truncate max-w-[35%]" title={fromNode.title}>
+              <span
+                className="font-medium truncate max-w-[35%]"
+                title={fromNode.title}
+                style={{ color: "var(--xana-text)" }}
+              >
                 {fromNode.title}
               </span>
             )}
-            <ArrowRight className="w-3.5 h-3.5 text-muted-foreground flex-none" />
+            <ArrowRight className="w-3.5 h-3.5 flex-none" style={{ color: "var(--xana-text-muted)" }} />
             {toNode && (
-              <span className="font-medium text-foreground/90 truncate max-w-[35%]" title={toNode.title}>
+              <span
+                className="font-medium truncate max-w-[35%]"
+                title={toNode.title}
+                style={{ color: "var(--xana-text)" }}
+              >
                 {toNode.title}
               </span>
             )}
           </div>
         )}
 
-        <h3 className="font-serif text-base font-medium text-foreground mb-2 leading-tight">
+        <h3
+          className="text-base font-semibold leading-snug mb-2"
+          style={{ fontFamily: "var(--app-font-serif)", color: "var(--xana-text)" }}
+        >
           {candidate.title}
         </h3>
-
         {candidate.summary && (
-          <p className="text-sm text-foreground/75 leading-relaxed">
+          <p className="text-sm leading-relaxed" style={{ color: "var(--xana-text-muted)" }}>
             {candidate.summary}
           </p>
         )}
       </div>
-
-      <div className="bg-muted/30 border-t border-border/50 p-2 flex items-center justify-between">
-        <div className="text-xs text-muted-foreground px-3">
-          {candidate.status !== "pending" && (
-            <span className="capitalize font-medium">{candidate.status}</span>
-          )}
-        </div>
-        <div className="flex gap-2">
-          <Button
-            size="sm"
-            variant={candidate.status === "rejected" ? "default" : "ghost"}
-            className={
-              candidate.status === "rejected"
-                ? "bg-destructive hover:bg-destructive/90"
-                : "text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-            }
-            disabled={isPending}
-            onClick={() => onReview(candidate.id, "rejected")}
-          >
-            <X className="w-4 h-4 mr-1" /> Reject
-          </Button>
-          <Button
-            size="sm"
-            variant={candidate.status === "accepted" ? "default" : "ghost"}
-            className={
-              candidate.status === "accepted"
-                ? "bg-primary hover:bg-primary/90"
-                : "text-muted-foreground hover:text-primary hover:bg-primary/10"
-            }
-            disabled={isPending}
-            onClick={() => onReview(candidate.id, "accepted")}
-          >
-            <Check className="w-4 h-4 mr-1" /> Accept
-          </Button>
-        </div>
-      </div>
+      <ReviewFooter candidate={candidate} onReview={onReview} isPending={isPending} />
     </div>
   );
 }
@@ -158,71 +195,57 @@ function NodeCard({
   isPending: boolean;
 }) {
   return (
-    <div className="group relative bg-card border border-border shadow-sm rounded-lg overflow-hidden transition-all hover:shadow-md hover:border-primary/20">
-      <div className="p-5">
+    <div
+      className="rounded-xl border overflow-hidden transition-all duration-200"
+      style={{
+        background: "var(--xana-surface)",
+        borderColor: "var(--xana-panel-border)",
+      }}
+    >
+      <div className="p-4">
         <div className="flex items-start justify-between mb-3">
-          <Badge
-            className={`font-mono text-xs font-medium shadow-none ${getNodeColor(candidate.nodeType)}`}
+          <span
+            className={`text-xs font-mono font-medium px-2 py-0.5 rounded-md border ${getNodeColor(candidate.nodeType)}`}
           >
             {candidate.nodeType ?? candidate.kind}
-          </Badge>
-          <div className="text-xs text-muted-foreground font-mono" title="Confidence Score">
+          </span>
+          <span
+            className="text-xs font-mono"
+            style={{ color: "var(--xana-text-muted)" }}
+            title="Confidence Score"
+          >
             {(candidate.confidence * 100).toFixed(0)}%
-          </div>
+          </span>
         </div>
 
-        <h3 className="font-serif text-xl font-medium text-foreground mb-2 leading-tight">
+        <h3
+          className="text-lg font-semibold leading-snug mb-2"
+          style={{ fontFamily: "var(--app-font-serif)", color: "var(--xana-text)" }}
+        >
           {candidate.title}
         </h3>
 
         {candidate.summary && (
-          <p className="text-sm text-foreground/80 leading-relaxed mb-4">
+          <p className="text-sm leading-relaxed mb-3" style={{ color: "var(--xana-text-muted)" }}>
             {candidate.summary}
           </p>
         )}
 
         {candidate.sourceFragment && (
-          <blockquote className="border-l-2 border-primary/30 pl-4 py-1 my-4 text-sm font-serif italic text-muted-foreground bg-muted/30 rounded-r-md">
+          <blockquote
+            className="border-l-2 pl-4 py-1 my-3 text-sm italic rounded-r-md"
+            style={{
+              borderColor: "var(--xana-accent-border)",
+              background: "var(--xana-accent-soft)",
+              color: "var(--xana-text-muted)",
+              fontFamily: "var(--app-font-serif)",
+            }}
+          >
             "{candidate.sourceFragment}"
           </blockquote>
         )}
       </div>
-
-      <div className="bg-muted/30 border-t border-border/50 p-2 flex items-center justify-between">
-        <div className="text-xs text-muted-foreground px-3">
-          {candidate.status !== "pending" && (
-            <span className="capitalize font-medium">{candidate.status}</span>
-          )}
-        </div>
-        <div className="flex gap-2">
-          <Button
-            size="sm"
-            variant={candidate.status === "rejected" ? "default" : "ghost"}
-            className={
-              candidate.status === "rejected"
-                ? "bg-destructive hover:bg-destructive/90"
-                : "text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-            }
-            disabled={isPending}
-            onClick={() => onReview(candidate.id, "rejected")}
-          >
-            <X className="w-4 h-4 mr-1" /> Reject
-          </Button>
-          <Button
-            size="sm"
-            variant={candidate.status === "accepted" ? "default" : "ghost"}
-            className={
-              candidate.status === "accepted"
-                ? "bg-primary hover:bg-primary/90"
-                : "text-muted-foreground hover:text-primary hover:bg-primary/10"
-            }
-            disabled={isPending}
-            onClick={() => onReview(candidate.id, "accepted")}
-          >
-            <Check className="w-4 h-4 mr-1" /> Accept
-          </Button>
-        </div>
-      </div>
+      <ReviewFooter candidate={candidate} onReview={onReview} isPending={isPending} />
     </div>
   );
 }
@@ -234,6 +257,8 @@ export default function SessionWorkspace() {
   const queryClient = useQueryClient();
 
   const [filter, setFilter] = useState<"pending" | "accepted" | "rejected" | "all">("pending");
+  // Mobile: "source" | "queue"
+  const [mobileTab, setMobileTab] = useState<"source" | "queue">("queue");
 
   const { data: session, isLoading: sessionLoading } = useGetSession(sessionId, {
     query: { enabled: !!sessionId, queryKey: getGetSessionQueryKey(sessionId) },
@@ -248,7 +273,6 @@ export default function SessionWorkspace() {
   const allCandidates = candidates ?? [];
   const nodeCandidates = allCandidates.filter((c) => c.kind === "node");
   const relCandidates = allCandidates.filter((c) => c.kind === "relationship");
-
   const pendingNodes = nodeCandidates.filter((c) => c.status === "pending");
   const acceptedNodes = nodeCandidates.filter((c) => c.status === "accepted");
   const pendingRels = relCandidates.filter((c) => c.status === "pending");
@@ -310,184 +334,305 @@ export default function SessionWorkspace() {
 
   if (sessionLoading) {
     return (
-      <div className="p-8 flex items-center justify-center min-h-screen">
-        <Skeleton className="h-8 w-64" />
+      <div className="flex items-center justify-center min-h-screen" style={{ background: "var(--xana-bg)" }}>
+        <Skeleton className="h-8 w-64" style={{ background: "var(--xana-surface)" }} />
       </div>
     );
   }
-  if (!session) return <div>Session not found</div>;
+  if (!session) return <div className="p-8" style={{ color: "var(--xana-text-muted)" }}>Session not found</div>;
 
   const totalReviewed = (session.acceptedCount || 0) + (session.rejectedCount || 0);
   const total = session.candidateCount || 0;
   const progress = total > 0 ? (totalReviewed / total) * 100 : 0;
 
-  return (
-    <div className="flex flex-col h-screen overflow-hidden bg-background">
-      {/* Header */}
-      <header className="flex-none h-16 border-b border-border bg-card/50 flex items-center justify-between px-6 z-10">
-        <div className="flex items-center gap-4">
-          <Link href="/sessions" className="text-muted-foreground hover:text-foreground">
-            <ChevronLeft className="w-5 h-5" />
-          </Link>
-          <div>
-            <h1 className="font-serif font-medium text-lg leading-none">{session.title}</h1>
-            <div className="text-xs text-muted-foreground mt-1 flex items-center gap-2">
-              <span className="capitalize">{session.status}</span>
-              {session.status === "ready" && <span>• {total} candidates</span>}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-6">
-          <div className="hidden md:flex items-center gap-3 w-64">
-            <Progress value={progress} className="h-2" />
-            <span className="text-xs text-muted-foreground whitespace-nowrap font-mono">
-              {totalReviewed} / {total}
+  /* ── Shared panel pieces ─────────────────────────────── */
+  const sourcePanel = (
+    <div className="flex flex-col h-full overflow-hidden">
+      <div
+        className="flex-none px-5 py-3 border-b text-xs font-medium uppercase tracking-wider"
+        style={{
+          borderColor: "var(--xana-panel-border)",
+          color: "var(--xana-text-muted)",
+          background: "var(--xana-surface)",
+        }}
+      >
+        Source Material
+      </div>
+      <ScrollArea className="flex-1">
+        <div
+          className="p-6 md:p-8 max-w-2xl mx-auto text-base leading-relaxed whitespace-pre-wrap"
+          style={{
+            fontFamily: "var(--app-font-serif)",
+            color: "rgba(248,250,252,0.85)",
+            fontSize: "1.05rem",
+          }}
+        >
+          {session.sourceText || (
+            <span className="italic" style={{ color: "var(--xana-text-muted)" }}>
+              Source text is empty or being fetched…
             </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {session.status === "pending" || session.status === "failed" ? (
-              <Button
-                onClick={handleExtract}
-                disabled={extractCandidates.isPending}
-                className="gap-2"
-                size="sm"
-              >
-                <BrainCircuit className="w-4 h-4" />
-                Extract Knowledge
-              </Button>
-            ) : session.status === "extracting" ? (
-              <Button disabled variant="outline" size="sm" className="gap-2">
-                <RefreshCw className="w-4 h-4 animate-spin" />
-                Extracting...
-              </Button>
-            ) : null}
-
-            <Link href={`/sessions/${sessionId}/substrate`}>
-              <Button
-                variant="secondary"
-                size="sm"
-                className="gap-2 border-primary/20 text-primary hover:bg-primary hover:text-primary-foreground transition-colors"
-              >
-                <Download className="w-4 h-4" />
-                Substrate
-              </Button>
-            </Link>
-          </div>
+          )}
         </div>
-      </header>
+      </ScrollArea>
+    </div>
+  );
 
-      {/* Split Workspace */}
-      <div className="flex-1 flex overflow-hidden">
-        {/* Left: Source Document */}
-        <div className="w-1/2 border-r border-border bg-[#FDFDF9] flex flex-col">
-          <div className="p-4 border-b border-border/50 bg-card/50 text-sm font-medium text-muted-foreground font-serif">
-            Source Material
-          </div>
-          <ScrollArea className="flex-1 p-8">
-            <div className="max-w-2xl mx-auto font-serif text-[1.1rem] leading-relaxed text-foreground/90 whitespace-pre-wrap">
-              {session.sourceText || (
-                <span className="italic text-muted-foreground">
-                  Source text is empty or being fetched…
-                </span>
-              )}
-            </div>
-          </ScrollArea>
+  const queuePanel = (
+    <div className="flex flex-col h-full overflow-hidden">
+      {/* Queue header */}
+      <div
+        className="flex-none px-4 py-3 border-b flex items-center justify-between gap-3"
+        style={{
+          borderColor: "var(--xana-panel-border)",
+          background: "var(--xana-surface)",
+        }}
+      >
+        <div className="text-xs font-medium uppercase tracking-wider flex items-center gap-2" style={{ color: "var(--xana-text-muted)" }}>
+          Review Queue
+          {relCandidates.length > 0 && (
+            <span
+              className="font-mono px-1.5 py-0.5 rounded text-[0.65rem]"
+              style={{ background: "var(--xana-surface-elevated)" }}
+            >
+              {nodeCandidates.length}n · {relCandidates.length}r
+            </span>
+          )}
         </div>
+        <div
+          className="flex rounded-md p-0.5"
+          style={{ background: "var(--xana-surface-elevated)" }}
+        >
+          {(["pending", "accepted", "rejected", "all"] as const).map((f) => (
+            <button
+              key={f}
+              onClick={() => setFilter(f)}
+              className="px-2.5 py-1 text-[0.7rem] font-medium rounded-sm capitalize transition-all"
+              style={{
+                background: filter === f ? "var(--xana-surface)" : "transparent",
+                color: filter === f ? "var(--xana-text)" : "var(--xana-text-muted)",
+                boxShadow: filter === f ? "0 1px 2px rgba(0,0,0,0.3)" : "none",
+              }}
+            >
+              {f}
+            </button>
+          ))}
+        </div>
+      </div>
 
-        {/* Right: Review Queue */}
-        <div className="w-1/2 flex flex-col bg-muted/20">
-          <div className="p-4 border-b border-border/50 bg-card/50 flex items-center justify-between">
-            <div className="text-sm font-medium text-muted-foreground font-serif flex items-center gap-2">
-              Review Queue
-              {relCandidates.length > 0 && (
-                <span className="text-xs bg-muted rounded px-1.5 py-0.5 font-mono">
-                  {nodeCandidates.length} nodes · {relCandidates.length} rels
-                </span>
-              )}
-            </div>
-            <div className="flex bg-muted rounded-md p-1">
-              {(["pending", "accepted", "rejected", "all"] as const).map((f) => (
-                <button
-                  key={f}
-                  onClick={() => setFilter(f)}
-                  className={`px-3 py-1 text-xs font-medium rounded-sm capitalize transition-colors ${
-                    filter === f
-                      ? "bg-card shadow-sm text-foreground"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {f}
-                </button>
+      {/* Relationship suggestion banner */}
+      {showSuggestBanner && (
+        <div
+          className="mx-4 mt-4 rounded-xl border p-4 flex items-start gap-3"
+          style={{
+            background: "rgba(85,214,190,0.07)",
+            borderColor: "var(--xana-accent-border)",
+          }}
+        >
+          <GitMerge className="w-5 h-5 flex-none mt-0.5" style={{ color: "var(--xana-accent)" }} />
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold" style={{ color: "var(--xana-accent)" }}>
+              All nodes reviewed — {acceptedNodes.length} accepted
+            </p>
+            <p className="text-xs mt-0.5" style={{ color: "var(--xana-text-muted)" }}>
+              Ready to suggest semantic relationships between accepted nodes.
+            </p>
+          </div>
+          <button
+            className="flex-none flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors"
+            style={{
+              background: "var(--xana-accent)",
+              color: "#04201a",
+              opacity: suggestRelationships.isPending ? 0.7 : 1,
+            }}
+            disabled={suggestRelationships.isPending}
+            onClick={handleSuggestRelationships}
+          >
+            {suggestRelationships.isPending ? (
+              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="w-3.5 h-3.5" />
+            )}
+            {suggestRelationships.isPending ? "Thinking…" : "Suggest"}
+          </button>
+        </div>
+      )}
+
+      <ScrollArea className="flex-1">
+        <div className="p-4 md:p-6 max-w-xl mx-auto space-y-4 pb-20">
+          {candidatesLoading ? (
+            <div className="space-y-4">
+              {[...Array(3)].map((_, i) => (
+                <Skeleton key={i} className="h-44 w-full" style={{ background: "var(--xana-surface)" }} />
               ))}
             </div>
-          </div>
+          ) : filteredCandidates.length === 0 ? (
+            <div className="text-center py-20" style={{ color: "var(--xana-text-muted)" }}>
+              <p className="italic" style={{ fontFamily: "var(--app-font-serif)", fontSize: "1.1rem" }}>
+                No {filter !== "all" ? filter : ""} candidates found.
+              </p>
+            </div>
+          ) : (
+            filteredCandidates.map((candidate) =>
+              candidate.kind === "relationship" ? (
+                <RelationshipCard
+                  key={candidate.id}
+                  candidate={candidate}
+                  allCandidates={allCandidates}
+                  onReview={handleReview}
+                  isPending={updateCandidate.isPending}
+                />
+              ) : (
+                <NodeCard
+                  key={candidate.id}
+                  candidate={candidate}
+                  onReview={handleReview}
+                  isPending={updateCandidate.isPending}
+                />
+              )
+            )
+          )}
+        </div>
+      </ScrollArea>
+    </div>
+  );
 
-          {/* Suggest relationships banner */}
-          {showSuggestBanner && (
-            <div className="mx-4 mt-4 rounded-lg border border-violet-200 bg-violet-50 dark:border-violet-800 dark:bg-violet-950/30 p-4 flex items-start gap-3">
-              <GitMerge className="w-5 h-5 text-violet-600 dark:text-violet-400 flex-none mt-0.5" />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-violet-900 dark:text-violet-200">
-                  All nodes reviewed — {acceptedNodes.length} accepted
-                </p>
-                <p className="text-xs text-violet-700 dark:text-violet-400 mt-0.5">
-                  Ready to suggest semantic relationships between your accepted nodes.
-                </p>
+  return (
+    <div className="flex flex-col h-screen overflow-hidden" style={{ background: "var(--xana-bg)" }}>
+      {/* ── Header ─────────────────────────────────────── */}
+      <header
+        className="flex-none h-14 border-b flex items-center justify-between px-4 md:px-6 z-10 gap-4"
+        style={{
+          borderColor: "var(--xana-panel-border)",
+          background: "rgba(5,7,10,0.96)",
+          backdropFilter: "blur(12px)",
+        }}
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <Link href="/sessions" style={{ color: "var(--xana-text-muted)" }}>
+            <ChevronLeft className="w-5 h-5" />
+          </Link>
+          <div className="min-w-0">
+            <h1
+              className="font-semibold text-base leading-none truncate"
+              style={{ fontFamily: "var(--app-font-serif)" }}
+            >
+              {session.title}
+            </h1>
+            <div className="text-xs mt-1 flex items-center gap-2" style={{ color: "var(--xana-text-muted)" }}>
+              <span className="capitalize">{session.status}</span>
+              {session.status === "ready" && <span>· {total} candidates</span>}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 flex-none">
+          {/* Progress — desktop only */}
+          {total > 0 && (
+            <div className="hidden md:flex items-center gap-2 w-48">
+              <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: "var(--xana-surface-elevated)" }}>
+                <div
+                  className="h-full rounded-full transition-all"
+                  style={{ width: `${progress}%`, background: "var(--xana-accent)" }}
+                />
               </div>
-              <Button
-                size="sm"
-                className="flex-none gap-1.5 bg-violet-700 hover:bg-violet-800 text-white"
-                disabled={suggestRelationships.isPending}
-                onClick={handleSuggestRelationships}
-              >
-                {suggestRelationships.isPending ? (
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Sparkles className="w-3.5 h-3.5" />
-                )}
-                {suggestRelationships.isPending ? "Thinking…" : "Suggest Relationships"}
-              </Button>
+              <span className="text-xs font-mono whitespace-nowrap" style={{ color: "var(--xana-text-muted)" }}>
+                {totalReviewed}/{total}
+              </span>
             </div>
           )}
 
-          <ScrollArea className="flex-1 p-6">
-            <div className="max-w-xl mx-auto space-y-4 pb-20">
-              {candidatesLoading ? (
-                <div className="space-y-4">
-                  {[...Array(3)].map((_, i) => (
-                    <Skeleton key={i} className="h-48 w-full" />
-                  ))}
-                </div>
-              ) : filteredCandidates.length === 0 ? (
-                <div className="text-center py-20">
-                  <p className="text-muted-foreground font-serif italic text-lg">
-                    No {filter !== "all" ? filter : ""} candidates found.
-                  </p>
-                </div>
-              ) : (
-                filteredCandidates.map((candidate) =>
-                  candidate.kind === "relationship" ? (
-                    <RelationshipCard
-                      key={candidate.id}
-                      candidate={candidate}
-                      allCandidates={allCandidates}
-                      onReview={handleReview}
-                      isPending={updateCandidate.isPending}
-                    />
-                  ) : (
-                    <NodeCard
-                      key={candidate.id}
-                      candidate={candidate}
-                      onReview={handleReview}
-                      isPending={updateCandidate.isPending}
-                    />
-                  )
-                )
-              )}
+          {session.status === "pending" || session.status === "failed" ? (
+            <button
+              onClick={handleExtract}
+              disabled={extractCandidates.isPending}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors"
+              style={{ background: "var(--xana-accent)", color: "#04201a" }}
+            >
+              <BrainCircuit className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Extract Knowledge</span>
+              <span className="sm:hidden">Extract</span>
+            </button>
+          ) : session.status === "extracting" ? (
+            <button
+              disabled
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border"
+              style={{ borderColor: "var(--xana-panel-border)", color: "var(--xana-text-muted)" }}
+            >
+              <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Extracting…
+            </button>
+          ) : null}
+
+          <Link href={`/sessions/${sessionId}/substrate`}>
+            <button
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors"
+              style={{
+                borderColor: "var(--xana-accent-border)",
+                color: "var(--xana-accent)",
+                background: "var(--xana-accent-soft)",
+              }}
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Substrate</span>
+            </button>
+          </Link>
+        </div>
+      </header>
+
+      {/* ── Mobile tab bar ──────────────────────────────── */}
+      <div
+        className="md:hidden flex-none flex border-b"
+        style={{ borderColor: "var(--xana-panel-border)", background: "var(--xana-surface)" }}
+      >
+        {(["source", "queue"] as const).map((tab) => (
+          <button
+            key={tab}
+            onClick={() => setMobileTab(tab)}
+            className="flex-1 flex items-center justify-center gap-2 py-2.5 text-xs font-medium transition-colors capitalize"
+            style={{
+              color: mobileTab === tab ? "var(--xana-accent)" : "var(--xana-text-muted)",
+              borderBottom: mobileTab === tab ? "2px solid var(--xana-accent)" : "2px solid transparent",
+            }}
+          >
+            {tab === "source" ? <FileText className="w-3.5 h-3.5" /> : <ListChecks className="w-3.5 h-3.5" />}
+            {tab === "source" ? "Source" : "Queue"}
+            {tab === "queue" && allCandidates.filter(c => c.status === "pending").length > 0 && (
+              <span
+                className="text-[0.6rem] font-mono px-1 py-0.5 rounded"
+                style={{ background: "var(--xana-accent-soft)", color: "var(--xana-accent)" }}
+              >
+                {allCandidates.filter(c => c.status === "pending").length}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {/* ── Desktop split / Mobile single panel ────────── */}
+      <div className="flex-1 flex overflow-hidden">
+        {/* Desktop: both panels side-by-side */}
+        <div className="hidden md:flex flex-1 overflow-hidden">
+          <div
+            className="w-1/2 border-r overflow-hidden flex flex-col"
+            style={{ borderColor: "var(--xana-panel-border)", background: "rgba(10,14,20,0.6)" }}
+          >
+            {sourcePanel}
+          </div>
+          <div className="w-1/2 overflow-hidden flex flex-col" style={{ background: "rgba(8,12,18,0.7)" }}>
+            {queuePanel}
+          </div>
+        </div>
+
+        {/* Mobile: single active tab */}
+        <div className="md:hidden flex-1 overflow-hidden flex flex-col">
+          {mobileTab === "source" ? (
+            <div className="flex-1 overflow-hidden flex flex-col" style={{ background: "rgba(10,14,20,0.6)" }}>
+              {sourcePanel}
             </div>
-          </ScrollArea>
+          ) : (
+            <div className="flex-1 overflow-hidden flex flex-col" style={{ background: "rgba(8,12,18,0.7)" }}>
+              {queuePanel}
+            </div>
+          )}
         </div>
       </div>
     </div>

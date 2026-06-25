@@ -5,11 +5,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useRef, useState } from "react";
 import { Brain, FileText, Link as LinkIcon, Loader2, Github, Upload, X, FileUp } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 
@@ -91,7 +89,6 @@ export default function NewSession() {
   const onSubmit = async (data: FormValues) => {
     let sourceText: string | null = null;
     let sourceUrl: string | null = null;
-
     if (data.sourceType === "text") sourceText = data.sourceText ?? null;
     if (data.sourceType === "url") sourceUrl = data.sourceUrl ?? null;
     if (data.sourceType === "pdf") sourceText = data.pdfBase64 ?? null;
@@ -112,217 +109,270 @@ export default function NewSession() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto p-8 w-full animate-in fade-in duration-500">
+    <div
+      className="max-w-3xl mx-auto p-6 md:p-10 w-full animate-in fade-in duration-500"
+    >
       <div className="mb-8">
-        <h1 className="text-4xl font-serif font-medium text-foreground tracking-tight">New Analysis</h1>
-        <p className="text-muted-foreground mt-2 font-sans">
+        <h1
+          className="text-4xl font-bold tracking-tight"
+          style={{ fontFamily: "var(--app-font-serif)" }}
+        >
+          New Analysis
+        </h1>
+        <p className="mt-2 text-sm" style={{ color: "var(--xana-text-muted)" }}>
           Provide a document to extract structured knowledge nodes.
         </p>
       </div>
 
-      <Card className="bg-card border-border/50 shadow-sm">
-        <CardContent className="pt-6">
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-              <FormField
-                control={form.control}
-                name="title"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-base font-serif">Session Title</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="e.g. As We May Think — Engelbart"
-                        className="text-lg bg-background/50 h-12"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+      <div
+        className="rounded-2xl border p-6 md:p-8"
+        style={{
+          background: "var(--xana-surface)",
+          borderColor: "var(--xana-panel-border)",
+        }}
+      >
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+            <FormField
+              control={form.control}
+              name="title"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel
+                    className="text-base"
+                    style={{ fontFamily: "var(--app-font-serif)", color: "var(--xana-text)" }}
+                  >
+                    Session Title
+                  </FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder="e.g. As We May Think — Engelbart"
+                      className="h-12 text-lg"
+                      style={{
+                        background: "var(--xana-surface-elevated)",
+                        borderColor: "var(--xana-panel-border)",
+                        color: "var(--xana-text)",
+                      }}
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
-              <div className="space-y-4">
-                <label className="text-base font-serif font-medium">Source Material</label>
-                <Tabs
-                  value={sourceType}
-                  onValueChange={(val) => {
-                    form.setValue("sourceType", val as FormValues["sourceType"]);
-                    form.clearErrors();
+            <div className="space-y-4">
+              <label
+                className="text-base font-medium"
+                style={{ fontFamily: "var(--app-font-serif)", color: "var(--xana-text)" }}
+              >
+                Source Material
+              </label>
+              <Tabs
+                value={sourceType}
+                onValueChange={(val) => {
+                  form.setValue("sourceType", val as FormValues["sourceType"]);
+                  form.clearErrors();
+                }}
+                className="w-full"
+              >
+                <TabsList
+                  className="grid w-full grid-cols-4 mb-4"
+                  style={{
+                    background: "var(--xana-surface-elevated)",
+                    borderColor: "var(--xana-panel-border)",
                   }}
-                  className="w-full"
                 >
-                  <TabsList className="grid w-full grid-cols-4 mb-4">
-                    <TabsTrigger value="text" className="gap-1.5 text-xs sm:text-sm">
-                      <FileText className="w-3.5 h-3.5" /> Paste Text
-                    </TabsTrigger>
-                    <TabsTrigger value="url" className="gap-1.5 text-xs sm:text-sm">
-                      <LinkIcon className="w-3.5 h-3.5" /> Web URL
-                    </TabsTrigger>
-                    <TabsTrigger value="pdf" className="gap-1.5 text-xs sm:text-sm">
-                      <FileUp className="w-3.5 h-3.5" /> PDF File
-                    </TabsTrigger>
-                    <TabsTrigger value="github" className="gap-1.5 text-xs sm:text-sm">
-                      <Github className="w-3.5 h-3.5" /> GitHub
-                    </TabsTrigger>
-                  </TabsList>
+                  <TabsTrigger value="text" className="gap-1.5 text-xs sm:text-sm">
+                    <FileText className="w-3.5 h-3.5" /> Paste Text
+                  </TabsTrigger>
+                  <TabsTrigger value="url" className="gap-1.5 text-xs sm:text-sm">
+                    <LinkIcon className="w-3.5 h-3.5" /> Web URL
+                  </TabsTrigger>
+                  <TabsTrigger value="pdf" className="gap-1.5 text-xs sm:text-sm">
+                    <FileUp className="w-3.5 h-3.5" /> PDF File
+                  </TabsTrigger>
+                  <TabsTrigger value="github" className="gap-1.5 text-xs sm:text-sm">
+                    <Github className="w-3.5 h-3.5" /> GitHub
+                  </TabsTrigger>
+                </TabsList>
 
-                  {/* TEXT */}
-                  <TabsContent value="text" className="mt-0">
-                    <FormField
-                      control={form.control}
-                      name="sourceText"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormControl>
-                            <Textarea
-                              placeholder="Paste document text here…"
-                              className="min-h-[280px] resize-y font-serif text-base leading-relaxed bg-background/50"
-                              {...field}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </TabsContent>
+                <TabsContent value="text" className="mt-0">
+                  <FormField
+                    control={form.control}
+                    name="sourceText"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <Textarea
+                            placeholder="Paste document text here…"
+                            className="min-h-[280px] resize-y text-base leading-relaxed"
+                            style={{
+                              fontFamily: "var(--app-font-serif)",
+                              background: "var(--xana-surface-elevated)",
+                              borderColor: "var(--xana-panel-border)",
+                              color: "var(--xana-text)",
+                            }}
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </TabsContent>
 
-                  {/* URL */}
-                  <TabsContent value="url" className="mt-0 space-y-2">
-                    <FormField
-                      control={form.control}
-                      name="sourceUrl"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormControl>
-                            <Input
-                              placeholder="https://example.com/article"
-                              className="bg-background/50 h-12"
-                              {...field}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      The page will be fetched and its text extracted server-side.
-                    </p>
-                  </TabsContent>
+                <TabsContent value="url" className="mt-0 space-y-2">
+                  <FormField
+                    control={form.control}
+                    name="sourceUrl"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <Input
+                            placeholder="https://example.com/article"
+                            className="h-12"
+                            style={{
+                              background: "var(--xana-surface-elevated)",
+                              borderColor: "var(--xana-panel-border)",
+                              color: "var(--xana-text)",
+                            }}
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <p className="text-xs" style={{ color: "var(--xana-text-muted)" }}>
+                    The page will be fetched and its text extracted server-side.
+                  </p>
+                </TabsContent>
 
-                  {/* PDF */}
-                  <TabsContent value="pdf" className="mt-0">
-                    <FormField
-                      control={form.control}
-                      name="pdfBase64"
-                      render={() => (
-                        <FormItem>
-                          <FormControl>
-                            <div
-                              className={`relative flex flex-col items-center justify-center border-2 border-dashed rounded-lg p-10 transition-colors cursor-pointer ${
-                                isDragging
-                                  ? "border-primary bg-primary/5"
-                                  : "border-border hover:border-primary/50 hover:bg-muted/30"
-                              }`}
-                              onClick={() => fileInputRef.current?.click()}
-                              onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-                              onDragLeave={() => setIsDragging(false)}
-                              onDrop={async (e) => {
-                                e.preventDefault();
-                                setIsDragging(false);
-                                const file = e.dataTransfer.files[0];
+                <TabsContent value="pdf" className="mt-0">
+                  <FormField
+                    control={form.control}
+                    name="pdfBase64"
+                    render={() => (
+                      <FormItem>
+                        <FormControl>
+                          <div
+                            className="relative flex flex-col items-center justify-center border-2 border-dashed rounded-xl p-10 transition-all cursor-pointer"
+                            style={{
+                              borderColor: isDragging ? "var(--xana-accent)" : "var(--xana-panel-border)",
+                              background: isDragging ? "var(--xana-accent-soft)" : "var(--xana-surface-elevated)",
+                            }}
+                            onClick={() => fileInputRef.current?.click()}
+                            onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+                            onDragLeave={() => setIsDragging(false)}
+                            onDrop={async (e) => {
+                              e.preventDefault();
+                              setIsDragging(false);
+                              const file = e.dataTransfer.files[0];
+                              if (file) await handlePdfFile(file);
+                            }}
+                          >
+                            <input
+                              ref={fileInputRef}
+                              type="file"
+                              accept=".pdf,application/pdf"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
                                 if (file) await handlePdfFile(file);
                               }}
-                            >
-                              <input
-                                ref={fileInputRef}
-                                type="file"
-                                accept=".pdf,application/pdf"
-                                className="hidden"
-                                onChange={async (e) => {
-                                  const file = e.target.files?.[0];
-                                  if (file) await handlePdfFile(file);
-                                }}
-                              />
-                              {pdfName ? (
-                                <div className="flex items-center gap-3">
-                                  <FileText className="w-8 h-8 text-primary" />
-                                  <div>
-                                    <p className="font-medium text-sm">{pdfName}</p>
-                                    <p className="text-xs text-muted-foreground">Click to replace</p>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      form.setValue("pdfBase64", "");
-                                      form.setValue("pdfName", "");
-                                      if (fileInputRef.current) fileInputRef.current.value = "";
-                                    }}
-                                    className="ml-2 rounded-full p-1 hover:bg-destructive/10 text-muted-foreground hover:text-destructive"
-                                  >
-                                    <X className="w-4 h-4" />
-                                  </button>
-                                </div>
-                              ) : (
-                                <>
-                                  <Upload className="w-10 h-10 text-muted-foreground mb-3" />
-                                  <p className="text-sm font-medium">Drop a PDF here or click to browse</p>
-                                  <p className="text-xs text-muted-foreground mt-1">Up to 10 MB</p>
-                                </>
-                              )}
-                            </div>
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </TabsContent>
-
-                  {/* GITHUB */}
-                  <TabsContent value="github" className="mt-0 space-y-2">
-                    <FormField
-                      control={form.control}
-                      name="sourceUrl"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormControl>
-                            <Input
-                              placeholder="https://github.com/owner/repository"
-                              className="bg-background/50 h-12"
-                              {...field}
                             />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Fetches the README and top-level markdown files from a public repository.
-                    </p>
-                  </TabsContent>
-                </Tabs>
-              </div>
+                            {pdfName ? (
+                              <div className="flex items-center gap-3">
+                                <FileText className="w-8 h-8" style={{ color: "var(--xana-accent)" }} />
+                                <div>
+                                  <p className="font-medium text-sm" style={{ color: "var(--xana-text)" }}>{pdfName}</p>
+                                  <p className="text-xs" style={{ color: "var(--xana-text-muted)" }}>Click to replace</p>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    form.setValue("pdfBase64", "");
+                                    form.setValue("pdfName", "");
+                                    if (fileInputRef.current) fileInputRef.current.value = "";
+                                  }}
+                                  className="ml-2 rounded-full p-1"
+                                  style={{ color: "var(--xana-text-muted)" }}
+                                >
+                                  <X className="w-4 h-4" />
+                                </button>
+                              </div>
+                            ) : (
+                              <>
+                                <Upload className="w-10 h-10 mb-3" style={{ color: "var(--xana-text-muted)" }} />
+                                <p className="text-sm font-medium" style={{ color: "var(--xana-text)" }}>
+                                  Drop a PDF here or click to browse
+                                </p>
+                                <p className="text-xs mt-1" style={{ color: "var(--xana-text-muted)" }}>Up to 10 MB</p>
+                              </>
+                            )}
+                          </div>
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </TabsContent>
 
-              <div className="flex justify-end pt-4 border-t">
-                <Button
-                  type="submit"
-                  size="lg"
-                  className="gap-2 font-medium"
-                  disabled={createSession.isPending}
-                >
-                  {createSession.isPending ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Brain className="w-4 h-4" />
-                  )}
-                  Create & Extract
-                </Button>
-              </div>
-            </form>
-          </Form>
-        </CardContent>
-      </Card>
+                <TabsContent value="github" className="mt-0 space-y-2">
+                  <FormField
+                    control={form.control}
+                    name="sourceUrl"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <Input
+                            placeholder="https://github.com/owner/repository"
+                            className="h-12"
+                            style={{
+                              background: "var(--xana-surface-elevated)",
+                              borderColor: "var(--xana-panel-border)",
+                              color: "var(--xana-text)",
+                            }}
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <p className="text-xs" style={{ color: "var(--xana-text-muted)" }}>
+                    Fetches the README and top-level markdown files from a public repository.
+                  </p>
+                </TabsContent>
+              </Tabs>
+            </div>
+
+            <div
+              className="flex justify-end pt-4 border-t"
+              style={{ borderColor: "var(--xana-panel-border)" }}
+            >
+              <button
+                type="submit"
+                disabled={createSession.isPending}
+                className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold transition-colors disabled:opacity-60"
+                style={{
+                  background: "var(--xana-accent)",
+                  color: "#04201a",
+                }}
+              >
+                {createSession.isPending ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Brain className="w-4 h-4" />
+                )}
+                Create & Extract
+              </button>
+            </div>
+          </form>
+        </Form>
+      </div>
     </div>
   );
 }
