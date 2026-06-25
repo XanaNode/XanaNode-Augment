@@ -151,9 +151,11 @@ router.post("/sessions/:id/extract", async (req, res): Promise<void> => {
       return;
     }
 
-    const apiKey = req.headers["x-api-key"] as string | undefined;
-    const extracted = apiKey
-      ? await extractCandidatesFromText(text, apiKey)
+    const rawKey = (req.headers["x-api-key"] as string | undefined)?.trim();
+    const useAi = rawKey === "replit" || (rawKey && rawKey.startsWith("sk-"));
+    const userApiKey = rawKey && rawKey !== "replit" ? rawKey : undefined;
+    const extracted = useAi
+      ? await extractCandidatesFromText(text, userApiKey)
       : extractCandidatesLocally(text);
 
     const nodeCandidates = extracted.filter((c) => c.kind === "node");
@@ -438,9 +440,11 @@ router.post("/sessions/:id/suggest-relationships", async (req, res): Promise<voi
   }));
 
   try {
-    const apiKey = req.headers["x-api-key"] as string | undefined;
-    const suggested = apiKey
-      ? await suggestRelationshipsForNodes(nodeSummaries, apiKey)
+    const rawKey2 = (req.headers["x-api-key"] as string | undefined)?.trim();
+    const useAi2 = rawKey2 === "replit" || (rawKey2 && rawKey2.startsWith("sk-"));
+    const userApiKey2 = rawKey2 && rawKey2 !== "replit" ? rawKey2 : undefined;
+    const suggested = useAi2
+      ? await suggestRelationshipsForNodes(nodeSummaries, userApiKey2)
       : [];
 
     if (suggested.length > 0) {

@@ -10,7 +10,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  const hasKey = Boolean(localStorage.getItem("xana_api_key"));
+  const storedKey = localStorage.getItem("xana_api_key") ?? "";
+  const hasKey = Boolean(storedKey);
+  const modeLabel = storedKey === "replit" ? "Replit AI mode" : storedKey ? "AI mode (your key)" : "Local NLP mode";
 
   const links = [
     { href: "/", label: "Workbench", icon: Home },
@@ -145,7 +147,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               )}
             </div>
             {!collapsed && (
-              <span>{hasKey ? "AI mode (your key)" : "Local NLP mode"}</span>
+              <span>{modeLabel}</span>
             )}
           </button>
         </div>
