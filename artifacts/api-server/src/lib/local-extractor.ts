@@ -1,14 +1,80 @@
 import nlp from "compromise";
 import type { ExtractedCandidate } from "./extractor";
 
-function dedupe(arr: string[]): string[] {
-  const seen = new Set<string>();
-  return arr.filter((t) => {
-    const k = t.toLowerCase().trim();
-    if (!k || k.length < 3 || seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
+function normalize(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/^[\s\u2018\u2019"'`.,;:!?()\[\]{}\-–—]+/, "")
+    .replace(/[\s\u2018\u2019"'`.,;:!?()\[\]{}\-–—]+$/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function tokenSet(s: string): Set<string> {
+  return new Set(
+    normalize(s)
+      .split(/\s+/)
+      .filter((t) => t.length > 1)
+  );
+}
+
+function jaccardSimilarity(a: string, b: string): number {
+  const sa = tokenSet(a);
+  const sb = tokenSet(b);
+  let intersection = 0;
+  for (const t of sa) if (sb.has(t)) intersection++;
+  const union = sa.size + sb.size - intersection;
+  return union === 0 ? 1 : intersection / union;
+}
+
+function pickCanonical(candidates: string[]): string {
+  return candidates.slice().sort((a, b) => {
+    const punctA = (a.match(/[^a-zA-Z0-9\s]/g) || []).length;
+    const punctB = (b.match(/[^a-zA-Z0-9\s]/g) || []).length;
+    if (punctA !== punctB) return punctA - punctB;
+    return a.length - b.length;
+  })[0];
+}
+
+function dedupeStrings(arr: string[]): string[] {
+  const byNorm = new Map<string, string[]>();
+  for (const raw of arr) {
+    const key = normalize(raw);
+    if (!key || key.length < 2) continue;
+    if (!byNorm.has(key)) byNorm.set(key, []);
+    byNorm.get(key)!.push(raw);
+  }
+
+  const canonicals: string[] = [];
+  for (const [, group] of byNorm) {
+    canonicals.push(pickCanonical(group));
+  }
+
+  const merged: string[] = [];
+  const used = new Set<number>();
+
+  for (let i = 0; i < canonicals.length; i++) {
+    if (used.has(i)) continue;
+    const ni = normalize(canonicals[i]);
+    let kept = canonicals[i];
+
+    for (let j = i + 1; j < canonicals.length; j++) {
+      if (used.has(j)) continue;
+      const nj = normalize(canonicals[j]);
+
+      const isSubstr = ni.includes(nj) || nj.includes(ni);
+      const lenDiff = Math.abs(ni.length - nj.length);
+      const jaccard = jaccardSimilarity(ni, nj);
+
+      if ((isSubstr && lenDiff < 25) || jaccard >= 0.75) {
+        used.add(j);
+        kept = pickCanonical([kept, canonicals[j]]);
+      }
+    }
+    merged.push(kept);
+  }
+
+  return merged;
 }
 
 function guessRelType(
@@ -73,7 +139,7 @@ export function extractCandidatesLocally(text: string): ExtractedCandidate[] {
   }
 
   const candidates: ExtractedCandidate[] = [];
-  const seenTitles = new Set<string>();
+  const seenNorm = new Set<string>();
 
   function addNode(
     title: string,
@@ -81,34 +147,36 @@ export function extractCandidatesLocally(text: string): ExtractedCandidate[] {
     sourceFragment?: string,
     confidence = 0.7
   ) {
-    const key = title.toLowerCase().trim();
-    if (!key || key.length < 3 || seenTitles.has(key) || title.length > 120) return;
-    seenTitles.add(key);
+    const clean = title.trim();
+    const key = normalize(clean);
+    if (!key || key.length < 3 || clean.length > 120) return;
+    if (seenNorm.has(key)) return;
+    seenNorm.add(key);
     candidates.push({
       kind: "node",
       nodeType,
-      title: title.trim(),
+      title: clean,
       summary: undefined,
       sourceFragment,
       confidence,
     });
   }
 
-  for (const p of dedupe(allPeople).slice(0, 50)) addNode(p, "person", undefined, 0.85);
-  for (const p of dedupe(allPlaces).slice(0, 25)) addNode(p, "place", undefined, 0.82);
-  for (const o of dedupe(allOrgs).slice(0, 25)) addNode(o, "organization", undefined, 0.82);
-  for (const t of dedupe(allTopics).slice(0, 50)) addNode(t, "concept", undefined, 0.72);
-  for (const n of dedupe(allNouns).slice(0, 30)) addNode(n, "concept", undefined, 0.65);
+  for (const p of dedupeStrings(allPeople).slice(0, 50)) addNode(p, "person", undefined, 0.85);
+  for (const p of dedupeStrings(allPlaces).slice(0, 25)) addNode(p, "place", undefined, 0.82);
+  for (const o of dedupeStrings(allOrgs).slice(0, 25)) addNode(o, "organization", undefined, 0.82);
+  for (const t of dedupeStrings(allTopics).slice(0, 50)) addNode(t, "concept", undefined, 0.72);
+  for (const n of dedupeStrings(allNouns).slice(0, 30)) addNode(n, "concept", undefined, 0.65);
 
   const questionSentences = allSentences.filter((s) => s.includes("?"));
-  for (const q of questionSentences.slice(0, 20)) {
+  for (const q of dedupeStrings(questionSentences).slice(0, 20)) {
     addNode(q.slice(0, 80).trim(), "question", q.slice(0, 200), 0.75);
   }
 
   const declaratives = allSentences.filter(
     (s) => !s.includes("?") && s.length > 40 && s.length < 200
   );
-  for (const s of declaratives.slice(0, 25)) {
+  for (const s of dedupeStrings(declaratives).slice(0, 25)) {
     const title = s.slice(0, 80).trim();
     addNode(title, "claim", s.slice(0, 200), 0.63);
   }
@@ -118,13 +186,13 @@ export function extractCandidatesLocally(text: string): ExtractedCandidate[] {
 
   for (const sentence of allSentences.slice(0, 3000)) {
     const inSentence = addedNodes.filter((n) =>
-      sentence.toLowerCase().includes(n.title.toLowerCase())
+      sentence.toLowerCase().includes(normalize(n.title))
     );
     if (inSentence.length >= 2) {
       const from = inSentence[0];
       const to = inSentence[1];
       if (from.title === to.title) continue;
-      const relKey = `${from.title}→${to.title}`;
+      const relKey = `${normalize(from.title)}→${normalize(to.title)}`;
       if (seenRels.has(relKey)) continue;
       seenRels.add(relKey);
       const relType = guessRelType(sentence, from, to);
