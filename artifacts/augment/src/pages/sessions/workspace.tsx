@@ -154,23 +154,42 @@ function TypePicker({
   isPending: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const dropRef = useRef<HTMLDivElement>(null);
   const current = nodeType ?? "concept";
+
+  const openDropdown = () => {
+    if (!btnRef.current) return;
+    const r = btnRef.current.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - r.bottom;
+    const dropH = Math.min(260, NODE_TYPES.length * 32);
+    const top = spaceBelow >= dropH ? r.bottom + 4 : r.top - dropH - 4;
+    setDropdownStyle({ position: "fixed", top, left: r.left, minWidth: 160, zIndex: 9999 });
+    setOpen(true);
+  };
 
   useEffect(() => {
     if (!open) return;
     const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      if (
+        btnRef.current && btnRef.current.contains(e.target as Node)
+      ) return;
+      if (
+        dropRef.current && dropRef.current.contains(e.target as Node)
+      ) return;
+      setOpen(false);
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, [open]);
 
   return (
-    <div ref={ref} className="relative flex-none">
+    <>
       <button
-        className={`text-xs font-mono font-medium px-2 py-0.5 rounded-md border flex items-center gap-1 transition-opacity ${getNodeColor(current)}`}
-        onClick={() => setOpen((v) => !v)}
+        ref={btnRef}
+        className={`text-xs font-mono font-medium px-2 py-0.5 rounded-md border flex items-center gap-1 transition-opacity flex-none ${getNodeColor(current)}`}
+        onClick={open ? () => setOpen(false) : openDropdown}
         disabled={isPending}
         title="Change node type"
       >
@@ -179,11 +198,12 @@ function TypePicker({
       </button>
       {open && (
         <div
-          className="absolute top-full left-0 mt-1 z-30 rounded-xl border overflow-y-auto shadow-2xl"
+          ref={dropRef}
+          className="rounded-xl border overflow-y-auto shadow-2xl"
           style={{
+            ...dropdownStyle,
             background: "var(--xana-surface)",
             borderColor: "var(--xana-panel-border)",
-            minWidth: "160px",
             maxHeight: "260px",
           }}
         >
@@ -206,7 +226,7 @@ function TypePicker({
           ))}
         </div>
       )}
-    </div>
+    </>
   );
 }
 
@@ -237,7 +257,7 @@ function ReviewFooter({
 }) {
   return (
     <div
-      className="border-t flex items-center justify-between px-4 py-2.5"
+      className="border-t flex items-center justify-between px-4 py-2.5 rounded-b-xl"
       style={{ borderColor: "var(--xana-panel-border)", background: "rgba(0,0,0,0.15)" }}
     >
       <div className="text-xs font-mono" style={{ color: "var(--xana-text-muted)" }}>
@@ -377,7 +397,7 @@ function NodeCard({
 }) {
   return (
     <div
-      className="w-full min-w-0 rounded-xl border overflow-hidden transition-all duration-200"
+      className="w-full min-w-0 rounded-xl border transition-all duration-200"
       style={{
         background: "var(--xana-surface)",
         borderColor: "var(--xana-panel-border)",
