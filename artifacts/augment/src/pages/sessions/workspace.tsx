@@ -24,7 +24,6 @@ import {
   ListChecks,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getNodeColor } from "@/lib/node-colors";
 import { useState } from "react";
@@ -121,22 +120,22 @@ function RelationshipCard({
 
   return (
     <div
-      className="rounded-xl border overflow-hidden transition-all duration-200"
+      className="w-full min-w-0 rounded-xl border overflow-hidden transition-all duration-200"
       style={{
         background: "var(--xana-surface)",
         borderColor: "var(--xana-panel-border)",
       }}
     >
-      <div className="p-4">
-        <div className="flex items-start justify-between mb-3">
+      <div className="p-4 min-w-0">
+        <div className="flex items-start justify-between gap-2 mb-3">
           <span
-            className="text-xs font-mono font-medium px-2 py-0.5 rounded-md"
+            className="text-xs font-mono font-medium px-2 py-0.5 rounded-md flex-none"
             style={{ background: relStyle.bg, color: relStyle.color }}
           >
             {candidate.relationshipType ?? "relationship"}
           </span>
           <span
-            className="text-xs font-mono"
+            className="text-xs font-mono flex-none"
             style={{ color: "var(--xana-text-muted)" }}
             title="Confidence"
           >
@@ -145,20 +144,20 @@ function RelationshipCard({
         </div>
 
         {(fromNode || toNode) && (
-          <div className="flex items-center gap-2 mb-3 text-sm">
+          <div className="flex items-center gap-1.5 mb-3 text-sm min-w-0 overflow-hidden">
             {fromNode && (
               <span
-                className="font-medium truncate max-w-[35%]"
+                className="font-medium truncate min-w-0 flex-1"
                 title={fromNode.title}
                 style={{ color: "var(--xana-text)" }}
               >
                 {fromNode.title}
               </span>
             )}
-            <ArrowRight className="w-3.5 h-3.5 flex-none" style={{ color: "var(--xana-text-muted)" }} />
+            <ArrowRight className="w-3.5 h-3.5 flex-none shrink-0" style={{ color: "var(--xana-text-muted)" }} />
             {toNode && (
               <span
-                className="font-medium truncate max-w-[35%]"
+                className="font-medium truncate min-w-0 flex-1 text-right"
                 title={toNode.title}
                 style={{ color: "var(--xana-text)" }}
               >
@@ -169,13 +168,13 @@ function RelationshipCard({
         )}
 
         <h3
-          className="text-base font-semibold leading-snug mb-2"
+          className="text-base font-semibold leading-snug mb-2 break-words"
           style={{ fontFamily: "var(--app-font-serif)", color: "var(--xana-text)" }}
         >
           {candidate.title}
         </h3>
         {candidate.summary && (
-          <p className="text-sm leading-relaxed" style={{ color: "var(--xana-text-muted)" }}>
+          <p className="text-sm leading-relaxed break-words" style={{ color: "var(--xana-text-muted)" }}>
             {candidate.summary}
           </p>
         )}
@@ -196,21 +195,21 @@ function NodeCard({
 }) {
   return (
     <div
-      className="rounded-xl border overflow-hidden transition-all duration-200"
+      className="w-full min-w-0 rounded-xl border overflow-hidden transition-all duration-200"
       style={{
         background: "var(--xana-surface)",
         borderColor: "var(--xana-panel-border)",
       }}
     >
-      <div className="p-4">
-        <div className="flex items-start justify-between mb-3">
+      <div className="p-4 min-w-0">
+        <div className="flex items-start justify-between gap-2 mb-3">
           <span
-            className={`text-xs font-mono font-medium px-2 py-0.5 rounded-md border ${getNodeColor(candidate.nodeType)}`}
+            className={`text-xs font-mono font-medium px-2 py-0.5 rounded-md border flex-none ${getNodeColor(candidate.nodeType)}`}
           >
             {candidate.nodeType ?? candidate.kind}
           </span>
           <span
-            className="text-xs font-mono"
+            className="text-xs font-mono flex-none"
             style={{ color: "var(--xana-text-muted)" }}
             title="Confidence Score"
           >
@@ -219,21 +218,21 @@ function NodeCard({
         </div>
 
         <h3
-          className="text-lg font-semibold leading-snug mb-2"
+          className="text-lg font-semibold leading-snug mb-2 break-words"
           style={{ fontFamily: "var(--app-font-serif)", color: "var(--xana-text)" }}
         >
           {candidate.title}
         </h3>
 
         {candidate.summary && (
-          <p className="text-sm leading-relaxed mb-3" style={{ color: "var(--xana-text-muted)" }}>
+          <p className="text-sm leading-relaxed mb-3 break-words" style={{ color: "var(--xana-text-muted)" }}>
             {candidate.summary}
           </p>
         )}
 
         {candidate.sourceFragment && (
           <blockquote
-            className="border-l-2 pl-4 py-1 my-3 text-sm italic rounded-r-md"
+            className="border-l-2 pl-4 py-1 my-3 text-sm italic rounded-r-md break-words"
             style={{
               borderColor: "var(--xana-accent-border)",
               background: "var(--xana-accent-soft)",
@@ -347,7 +346,7 @@ export default function SessionWorkspace() {
 
   /* ── Shared panel pieces ─────────────────────────────── */
   const sourcePanel = (
-    <div className="flex flex-col h-full overflow-hidden">
+    <div className="flex flex-col flex-1 min-h-0">
       <div
         className="flex-none px-5 py-3 border-b text-xs font-medium uppercase tracking-wider"
         style={{
@@ -358,9 +357,9 @@ export default function SessionWorkspace() {
       >
         Source Material
       </div>
-      <ScrollArea className="flex-1">
+      <div className="flex-1 min-h-0 overflow-y-auto">
         <div
-          className="p-6 md:p-8 max-w-2xl mx-auto text-base leading-relaxed whitespace-pre-wrap"
+          className="p-6 md:p-8 text-base leading-relaxed whitespace-pre-wrap"
           style={{
             fontFamily: "var(--app-font-serif)",
             color: "rgba(248,250,252,0.85)",
@@ -373,12 +372,12 @@ export default function SessionWorkspace() {
             </span>
           )}
         </div>
-      </ScrollArea>
+      </div>
     </div>
   );
 
   const queuePanel = (
-    <div className="flex flex-col h-full overflow-hidden">
+    <div className="flex flex-col flex-1 min-h-0">
       {/* Queue header */}
       <div
         className="flex-none px-4 py-3 border-b flex items-center justify-between gap-3"
@@ -457,8 +456,8 @@ export default function SessionWorkspace() {
         </div>
       )}
 
-      <ScrollArea className="flex-1">
-        <div className="p-4 md:p-6 max-w-xl mx-auto space-y-4 pb-20">
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+        <div className="p-3 md:p-4 space-y-3 pb-20 w-full min-w-0">
           {candidatesLoading ? (
             <div className="space-y-4">
               {[...Array(3)].map((_, i) => (
@@ -492,12 +491,12 @@ export default function SessionWorkspace() {
             )
           )}
         </div>
-      </ScrollArea>
+      </div>
     </div>
   );
 
   return (
-    <div className="flex flex-col h-screen overflow-hidden" style={{ background: "var(--xana-bg)" }}>
+    <div className="flex flex-col flex-1 min-h-0 overflow-hidden" style={{ background: "var(--xana-bg)" }}>
       {/* ── Header ─────────────────────────────────────── */}
       <header
         className="flex-none h-14 border-b flex items-center justify-between px-4 md:px-6 z-10 gap-4"
@@ -608,28 +607,28 @@ export default function SessionWorkspace() {
       </div>
 
       {/* ── Desktop split / Mobile single panel ────────── */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 min-h-0 flex overflow-hidden">
         {/* Desktop: both panels side-by-side */}
-        <div className="hidden md:flex flex-1 overflow-hidden">
+        <div className="hidden md:flex flex-1 min-h-0 overflow-hidden">
           <div
-            className="w-1/2 border-r overflow-hidden flex flex-col"
+            className="w-1/2 border-r flex flex-col min-h-0"
             style={{ borderColor: "var(--xana-panel-border)", background: "rgba(10,14,20,0.6)" }}
           >
             {sourcePanel}
           </div>
-          <div className="w-1/2 overflow-hidden flex flex-col" style={{ background: "rgba(8,12,18,0.7)" }}>
+          <div className="w-1/2 flex flex-col min-h-0" style={{ background: "rgba(8,12,18,0.7)" }}>
             {queuePanel}
           </div>
         </div>
 
         {/* Mobile: single active tab */}
-        <div className="md:hidden flex-1 overflow-hidden flex flex-col">
+        <div className="md:hidden flex-1 min-h-0 flex flex-col">
           {mobileTab === "source" ? (
-            <div className="flex-1 overflow-hidden flex flex-col" style={{ background: "rgba(10,14,20,0.6)" }}>
+            <div className="flex-1 min-h-0 flex flex-col" style={{ background: "rgba(10,14,20,0.6)" }}>
               {sourcePanel}
             </div>
           ) : (
-            <div className="flex-1 overflow-hidden flex flex-col" style={{ background: "rgba(8,12,18,0.7)" }}>
+            <div className="flex-1 min-h-0 flex flex-col" style={{ background: "rgba(8,12,18,0.7)" }}>
               {queuePanel}
             </div>
           )}

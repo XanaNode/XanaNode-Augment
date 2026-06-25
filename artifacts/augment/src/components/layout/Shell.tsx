@@ -1,18 +1,19 @@
 import { Link, useLocation } from "wouter";
-import { BookOpen, Home, Library, Plus, Menu, X } from "lucide-react";
+import { BookOpen, Home, Library, Plus, Menu, X, PanelLeftClose, PanelLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
 
   const links = [
     { href: "/", label: "Workbench", icon: Home },
     { href: "/sessions", label: "Reading Table", icon: Library },
   ];
 
-  const NavLinks = ({ onClick }: { onClick?: () => void }) => (
+  const NavLinks = ({ onClick, showLabels = true }: { onClick?: () => void; showLabels?: boolean }) => (
     <>
       {links.map((link) => {
         const active =
@@ -23,26 +24,32 @@ export function Shell({ children }: { children: React.ReactNode }) {
             key={link.href}
             href={link.href}
             onClick={onClick}
+            title={!showLabels ? link.label : undefined}
             className={cn(
               "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-all duration-150",
+              collapsed ? "justify-center px-2" : "",
               active
                 ? "bg-[var(--xana-accent-soft)] text-[var(--xana-accent)] border border-[var(--xana-accent-border)]"
                 : "text-[var(--xana-text-muted)] hover:bg-white/5 hover:text-[var(--xana-text)]"
             )}
           >
             <link.icon className="w-4 h-4 flex-none" />
-            {link.label}
+            {showLabels && link.label}
           </Link>
         );
       })}
-      <div className="pt-4 mt-4 border-t border-[var(--xana-panel-border)]">
+      <div className={cn("pt-4 mt-4 border-t border-[var(--xana-panel-border)]", collapsed && "flex justify-center")}>
         <Link
           href="/sessions/new"
           onClick={onClick}
-          className="flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium bg-[var(--xana-accent)] text-[#04201a] hover:bg-[#6be0ca] transition-colors"
+          title={collapsed ? "New Session" : undefined}
+          className={cn(
+            "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium bg-[var(--xana-accent)] text-[#04201a] hover:bg-[#6be0ca] transition-colors",
+            collapsed ? "px-2 justify-center" : ""
+          )}
         >
           <Plus className="w-4 h-4 flex-none" />
-          New Session
+          {!collapsed && "New Session"}
         </Link>
       </div>
     </>
@@ -52,36 +59,66 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen" style={{ background: "var(--xana-bg)", color: "var(--xana-text)" }}>
       {/* Desktop sidebar */}
       <aside
-        className="hidden md:flex w-60 flex-none flex-col border-r"
+        className="hidden md:flex flex-none flex-col border-r transition-all duration-200"
         style={{
+          width: collapsed ? 56 : 240,
           background: "var(--xana-panel-bg)",
           borderColor: "var(--xana-panel-border)",
           backdropFilter: "blur(12px)",
         }}
       >
-        <div className="p-5 pb-3">
-          <div className="flex items-center gap-2.5">
-            <BookOpen className="w-5 h-5" style={{ color: "var(--xana-accent)" }} />
-            <span
-              className="text-lg font-semibold tracking-tight"
-              style={{ fontFamily: "var(--app-font-serif)", color: "var(--xana-accent)" }}
+        {/* Branding + collapse toggle */}
+        <div className={cn("flex items-center border-b", collapsed ? "justify-center py-4" : "justify-between px-4 py-3.5")}
+          style={{ borderColor: "var(--xana-panel-border)" }}
+        >
+          {!collapsed && (
+            <div className="flex items-center gap-2.5 min-w-0">
+              <BookOpen className="w-4 h-4 flex-none" style={{ color: "var(--xana-accent)" }} />
+              <div className="min-w-0">
+                <span
+                  className="text-sm font-semibold block leading-none"
+                  style={{ fontFamily: "var(--app-font-serif)", color: "var(--xana-accent)" }}
+                >
+                  XanaNode
+                </span>
+                <span className="text-[0.65rem]" style={{ color: "var(--xana-text-muted)" }}>Augment</span>
+              </div>
+            </div>
+          )}
+          {collapsed && (
+            <BookOpen className="w-4 h-4" style={{ color: "var(--xana-accent)" }} />
+          )}
+          {!collapsed && (
+            <button
+              onClick={() => setCollapsed(true)}
+              className="p-1.5 rounded-md transition-colors flex-none"
+              style={{ color: "var(--xana-text-muted)" }}
+              title="Collapse sidebar"
             >
-              XanaNode
-            </span>
-          </div>
-          <p className="text-xs mt-1" style={{ color: "var(--xana-text-muted)" }}>
-            Augment
-          </p>
+              <PanelLeftClose className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1">
-          <NavLinks />
+        {collapsed && (
+          <button
+            onClick={() => setCollapsed(false)}
+            className="mx-auto mt-3 p-1.5 rounded-md transition-colors"
+            style={{ color: "var(--xana-text-muted)" }}
+            title="Expand sidebar"
+          >
+            <PanelLeft className="w-4 h-4" />
+          </button>
+        )}
+
+        <nav className={cn("flex-1 px-2 py-4 space-y-1", collapsed && "flex flex-col items-center")}>
+          <NavLinks showLabels={!collapsed} />
         </nav>
       </aside>
 
       {/* Mobile top bar */}
       <div
-        className="md:hidden fixed top-0 left-0 right-0 z-50 h-13 flex items-center justify-between px-4 border-b"
+        className="md:hidden fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 border-b"
         style={{
           height: 52,
           background: "rgba(5,7,10,0.96)",
@@ -110,10 +147,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile drawer */}
       {mobileOpen && (
-        <div
-          className="md:hidden fixed inset-0 z-40"
-          onClick={() => setMobileOpen(false)}
-        >
+        <div className="md:hidden fixed inset-0 z-40" onClick={() => setMobileOpen(false)}>
           <div className="absolute inset-0" style={{ background: "rgba(5,7,10,0.7)" }} />
           <nav
             className="absolute top-[52px] left-0 bottom-0 w-64 p-4 space-y-1 border-r"
@@ -129,7 +163,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Main content */}
-      <main className="flex-1 flex flex-col min-w-0 md:pt-0 pt-[52px]">
+      <main className="flex-1 flex flex-col min-w-0 min-h-0 md:pt-0 pt-[52px]" style={{ height: "100vh" }}>
         {children}
       </main>
     </div>
