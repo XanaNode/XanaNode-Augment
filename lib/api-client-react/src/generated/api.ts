@@ -863,6 +863,76 @@ export const useBulkReview = <TError = ErrorType<unknown>,
       return useMutation(getBulkReviewMutationOptions(options));
     }
 
+export const getSuggestRelationshipsUrl = (id: number,) => {
+
+
+
+
+  return `/api/sessions/${id}/suggest-relationships`
+}
+
+/**
+ * @summary Suggest relationships between accepted nodes in a session
+ */
+export const suggestRelationships = async (id: number, options?: RequestInit): Promise<ExtractionResult> => {
+
+  return customFetch<ExtractionResult>(getSuggestRelationshipsUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getSuggestRelationshipsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof suggestRelationships>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof suggestRelationships>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['suggestRelationships'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof suggestRelationships>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  suggestRelationships(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SuggestRelationshipsMutationResult = NonNullable<Awaited<ReturnType<typeof suggestRelationships>>>
+
+    export type SuggestRelationshipsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Suggest relationships between accepted nodes in a session
+ */
+export const useSuggestRelationships = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof suggestRelationships>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof suggestRelationships>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getSuggestRelationshipsMutationOptions(options));
+    }
+
 export const getGetOverviewStatsUrl = () => {
 
 

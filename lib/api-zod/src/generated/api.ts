@@ -219,6 +219,19 @@ export const BulkReviewResponse = zod.object({
 
 
 /**
+ * @summary Suggest relationships between accepted nodes in a session
+ */
+export const SuggestRelationshipsParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const SuggestRelationshipsResponse = zod.object({
+  "extractedCount": zod.number(),
+  "message": zod.string()
+})
+
+
+/**
  * @summary Get overview stats across all sessions
  */
 export const GetOverviewStatsResponse = zod.object({

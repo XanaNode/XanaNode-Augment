@@ -185,6 +185,101 @@ export async function fetchUrlText(url: string): Promise<string> {
   return text.slice(0, 15000);
 }
 
+export interface AcceptedNodeSummary {
+  id: number;
+  title: string;
+  nodeType: string;
+  summary: string | null;
+}
+
+export interface SuggestedRelationship {
+  fromId: number;
+  toId: number;
+  relationshipType: string;
+  title: string;
+  summary: string;
+  confidence: number;
+}
+
+export async function suggestRelationshipsForNodes(
+  nodes: AcceptedNodeSummary[]
+): Promise<SuggestedRelationship[]> {
+  if (nodes.length < 2) return [];
+
+  const nodeList = nodes
+    .map((n, i) => `${i + 1}. "${n.title}" (${n.nodeType})${n.summary ? ` — ${n.summary}` : ""}`)
+    .join("\n");
+
+  const prompt = `You are a XanaNode knowledge graph assistant. Given a set of accepted knowledge nodes extracted from a document, your job is to identify the most meaningful semantic relationships between them.
+
+These are the accepted nodes:
+${nodeList}
+
+Identify semantic relationships between these nodes. Focus on relationships that are:
+- Substantively meaningful (not just "related_to" unless truly the best fit)
+- Supported by what you know about the concepts
+- Varied — use the full vocabulary of relationship types
+
+Relationship types available:
+influences, contradicts, supports, cites, defines, explains, questions, authored, mentions, related_to, responds_to, extends, parallel_to
+
+For each relationship:
+- fromTitle: EXACT title of the source node (must match one of the node titles above)
+- toTitle: EXACT title of the target node (must match one of the node titles above)
+- relationshipType: one of the types listed above
+- title: short phrase naming the relationship (e.g. "Bush influences Nelson")
+- summary: 1–2 sentences explaining why this relationship holds
+- confidence: 0.6–1.0
+
+Rules:
+1. Suggest 8–20 relationships — aim for depth and variety
+2. Do not create relationships between a node and itself
+3. Each node should appear in at least one relationship
+4. Prefer specific types (influences, defines, contradicts) over generic (related_to)
+5. fromTitle and toTitle must be EXACT matches to the node titles
+
+Return ONLY a JSON array. No markdown, no explanation.`;
+
+  const message = await anthropic.messages.create({
+    model: "claude-sonnet-4-6",
+    max_tokens: 4096,
+    messages: [{ role: "user", content: prompt }],
+  });
+
+  const block = message.content[0];
+  if (block.type !== "text") throw new Error("Unexpected response type");
+
+  const raw = block.text.trim();
+  const jsonStart = raw.indexOf("[");
+  const jsonEnd = raw.lastIndexOf("]");
+  if (jsonStart === -1 || jsonEnd === -1) throw new Error("No JSON array in response");
+
+  const parsed = JSON.parse(raw.slice(jsonStart, jsonEnd + 1));
+  if (!Array.isArray(parsed)) throw new Error("Response is not an array");
+
+  const titleToId = new Map(nodes.map((n) => [n.title, n.id]));
+
+  const results: SuggestedRelationship[] = [];
+  for (const item of parsed) {
+    if (!item.fromTitle || !item.toTitle || !item.relationshipType) continue;
+    if (!RELATIONSHIP_TYPES.includes(item.relationshipType)) continue;
+    const fromId = titleToId.get(item.fromTitle);
+    const toId = titleToId.get(item.toTitle);
+    if (!fromId || !toId || fromId === toId) continue;
+    results.push({
+      fromId,
+      toId,
+      relationshipType: item.relationshipType,
+      title: String(item.title || `${item.fromTitle} ${item.relationshipType} ${item.toTitle}`).slice(0, 200),
+      summary: String(item.summary || "").slice(0, 500),
+      confidence: Math.min(1, Math.max(0, Number(item.confidence) || 0.75)),
+    });
+  }
+
+  logger.info({ count: results.length }, "Relationship suggestion complete");
+  return results;
+}
+
 export async function parsePdfText(base64: string): Promise<string> {
   const buffer = Buffer.from(base64, "base64");
   const data = await pdfParse(buffer);
@@ -200,7 +295,7 @@ export async function fetchGithubText(repoUrl: string): Promise<string> {
   }
   const [, owner, repo] = match;
   const apiBase = `https://api.github.com/repos/${owner}/${repo}`;
-  const headers: HeadersInit = {
+  const headers: Record<string, string> = {
     "User-Agent": "XanaNodeAugment/1.0",
     Accept: "application/vnd.github.v3+json",
   };

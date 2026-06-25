@@ -11,6 +11,7 @@ import {
   GetSubstrateParams,
   BulkReviewParams,
   BulkReviewBody,
+  SuggestRelationshipsParams,
   GetSessionResponse,
   ListSessionsResponse,
   ExtractCandidatesResponse,
@@ -18,9 +19,10 @@ import {
   GetSessionStatsResponse,
   GetSubstrateResponse,
   BulkReviewResponse,
+  SuggestRelationshipsResponse,
   GetOverviewStatsResponse,
 } from "@workspace/api-zod";
-import { extractCandidatesFromText, fetchUrlText, parsePdfText, fetchGithubText } from "../lib/extractor";
+import { extractCandidatesFromText, fetchUrlText, parsePdfText, fetchGithubText, suggestRelationshipsForNodes, type AcceptedNodeSummary } from "../lib/extractor";
 import { ser } from "../lib/serialize";
 
 const router: IRouter = Router();
@@ -393,6 +395,76 @@ router.post("/sessions/:id/bulk-review", async (req, res): Promise<void> => {
   await refreshSessionCounts(params.data.id);
 
   res.json(BulkReviewResponse.parse({ updatedCount }));
+});
+
+router.post("/sessions/:id/suggest-relationships", async (req, res): Promise<void> => {
+  const params = SuggestRelationshipsParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const acceptedNodes = await db
+    .select()
+    .from(candidatesTable)
+    .where(eq(candidatesTable.sessionId, params.data.id));
+
+  const accepted = acceptedNodes.filter(
+    (c) => c.kind === "node" && c.status === "accepted" && c.nodeType
+  );
+
+  if (accepted.length < 2) {
+    res.status(400).json({ error: "Need at least 2 accepted nodes to suggest relationships" });
+    return;
+  }
+
+  // Delete stale pending relationship candidates so we start fresh
+  const pendingRels = acceptedNodes.filter(
+    (c) => c.kind === "relationship" && c.status === "pending"
+  );
+  for (const rel of pendingRels) {
+    await db.delete(candidatesTable).where(eq(candidatesTable.id, rel.id));
+  }
+
+  const nodeSummaries: AcceptedNodeSummary[] = accepted.map((c) => ({
+    id: c.id,
+    title: c.title,
+    nodeType: c.nodeType!,
+    summary: c.summary,
+  }));
+
+  try {
+    const suggested = await suggestRelationshipsForNodes(nodeSummaries);
+
+    if (suggested.length > 0) {
+      await db.insert(candidatesTable).values(
+        suggested.map((r) => ({
+          sessionId: params.data.id,
+          kind: "relationship" as const,
+          relationshipType: r.relationshipType,
+          title: r.title,
+          summary: r.summary,
+          sourceFragment: null,
+          confidence: r.confidence,
+          status: "pending" as const,
+          fromCandidateId: r.fromId,
+          toCandidateId: r.toId,
+        }))
+      );
+    }
+
+    await refreshSessionCounts(params.data.id);
+
+    res.json(
+      SuggestRelationshipsResponse.parse({
+        extractedCount: suggested.length,
+        message: `Suggested ${suggested.length} relationships between ${accepted.length} accepted nodes`,
+      })
+    );
+  } catch (err) {
+    req.log.error({ err }, "Relationship suggestion failed");
+    res.status(500).json({ error: "Relationship suggestion failed" });
+  }
 });
 
 router.get("/stats/overview", async (_req, res): Promise<void> => {
