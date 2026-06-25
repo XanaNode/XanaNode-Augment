@@ -98,6 +98,45 @@ function guessRelType(
   return "mentions";
 }
 
+const LEADING_NON_NAME = /^(founded|created|built|started|written|authored|established|directed|produced|designed|invented|developed|named|called|known as|by|with|from|the|a|an|and|or|of|in|at|on|for|to|co[-\s]?founded?|co[-\s]?created?)\s+/i;
+
+const TITLE_PREFIXES = /^(dr|mr|mrs|ms|prof|sir|dame|lord|lady|rev|st)\.\s+/i;
+
+function looksCapitalized(word: string): boolean {
+  return /^[A-Z][a-z]/.test(word);
+}
+
+function cleanPersonNames(raw: string): string[] {
+  let s = raw.trim();
+
+  let stripped = true;
+  while (stripped) {
+    stripped = false;
+    const m = s.match(LEADING_NON_NAME);
+    if (m) { s = s.slice(m[0].length).trim(); stripped = true; }
+  }
+
+  const words = s.split(/\s+/);
+  const capWords = words.filter(looksCapitalized);
+
+  if (words.length === 0 || capWords.length === 0) return [];
+
+  if (words.length > 5) return [];
+
+  if (words.length === 4 && capWords.length === 4) {
+    const nameA = `${words[0]} ${words[1]}`;
+    const nameB = `${words[2]} ${words[3]}`;
+    return [nameA, nameB];
+  }
+
+  if (words.length > 4) return [];
+
+  s = s.replace(TITLE_PREFIXES, "").trim();
+  if (!s || s.split(/\s+/).length < 1) return [];
+
+  return [s];
+}
+
 const CHUNK_SIZE = 80_000;
 const MAX_CHUNKS = 5;
 
@@ -162,7 +201,11 @@ export function extractCandidatesLocally(text: string): ExtractedCandidate[] {
     });
   }
 
-  for (const p of dedupeStrings(allPeople).slice(0, 50)) addNode(p, "person", undefined, 0.85);
+  const cleanedPeople: string[] = [];
+  for (const raw of allPeople) {
+    for (const name of cleanPersonNames(raw)) cleanedPeople.push(name);
+  }
+  for (const p of dedupeStrings(cleanedPeople).slice(0, 60)) addNode(p, "person", undefined, 0.85);
   for (const p of dedupeStrings(allPlaces).slice(0, 25)) addNode(p, "place", undefined, 0.82);
   for (const o of dedupeStrings(allOrgs).slice(0, 25)) addNode(o, "organization", undefined, 0.82);
   for (const t of dedupeStrings(allTopics).slice(0, 50)) addNode(t, "concept", undefined, 0.72);
