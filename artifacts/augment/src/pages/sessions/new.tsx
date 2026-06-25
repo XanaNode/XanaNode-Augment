@@ -123,6 +123,72 @@ function ProgressSteps({
   );
 }
 
+const KNOWN_SITES: Record<string, string> = {
+  "wikipedia.org": "Wikipedia",
+  "github.com": "GitHub",
+  "arxiv.org": "arXiv",
+  "medium.com": "Medium",
+  "substack.com": "Substack",
+  "nytimes.com": "New York Times",
+  "theguardian.com": "The Guardian",
+  "nature.com": "Nature",
+  "scholar.google.com": "Google Scholar",
+  "jstor.org": "JSTOR",
+  "pubmed.ncbi.nlm.nih.gov": "PubMed",
+  "reddit.com": "Reddit",
+  "stackoverflow.com": "Stack Overflow",
+  "youtube.com": "YouTube",
+  "youtu.be": "YouTube",
+};
+
+function suggestTitleFromUrl(url: string): string | null {
+  if (!url.trim()) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(url.startsWith("http") ? url : `https://${url}`);
+  } catch {
+    return null;
+  }
+
+  const hostname = parsed.hostname.replace(/^www\./, "");
+  const siteName =
+    Object.entries(KNOWN_SITES).find(([domain]) => hostname === domain || hostname.endsWith(`.${domain}`))?.[1]
+    ?? hostname.split(".").slice(-2, -1)[0]?.replace(/^./, (c) => c.toUpperCase())
+    ?? hostname;
+
+  // Wikipedia: /wiki/Article_Title
+  const wikiMatch = parsed.pathname.match(/\/wiki\/([^#?]+)/);
+  if (wikiMatch) {
+    const articleTitle = decodeURIComponent(wikiMatch[1]).replace(/_/g, " ");
+    return `Wikipedia — ${articleTitle}`;
+  }
+
+  // GitHub: /owner/repo
+  const ghMatch = hostname === "github.com" && parsed.pathname.match(/^\/([^/]+)\/([^/]+)/);
+  if (ghMatch) {
+    return `GitHub — ${ghMatch[1]}/${ghMatch[2]}`;
+  }
+
+  // arXiv: /abs/2301.XXXXX
+  const arxivMatch = parsed.pathname.match(/\/abs\/([^/]+)/);
+  if (arxivMatch) {
+    return `arXiv — ${arxivMatch[1]}`;
+  }
+
+  // Generic: use last meaningful path segment
+  const segments = parsed.pathname.split("/").filter(Boolean);
+  if (segments.length > 0) {
+    const last = decodeURIComponent(segments[segments.length - 1])
+      .replace(/[-_]/g, " ")
+      .replace(/\.[a-z]{2,4}$/, "")
+      .replace(/\b\w/g, (c) => c.toUpperCase())
+      .trim();
+    if (last.length > 2) return `${siteName} — ${last}`;
+  }
+
+  return siteName ? `${siteName} — scrape` : null;
+}
+
 export default function NewSession() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -130,6 +196,7 @@ export default function NewSession() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [progressStep, setProgressStep] = useState(0);
+  const lastAutoTitle = useRef<string>("");
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -148,6 +215,18 @@ export default function NewSession() {
   const isPending = createSession.isPending;
   const sourceUrl = form.watch("sourceUrl");
   const steps = getSteps(sourceType, sourceUrl);
+
+  // Auto-populate title from URL — only overwrite if empty or matches last auto-generated value
+  useEffect(() => {
+    if (sourceType !== "url" && sourceType !== "github") return;
+    const suggested = suggestTitleFromUrl(sourceUrl ?? "");
+    if (!suggested) return;
+    const currentTitle = form.getValues("title");
+    if (!currentTitle || currentTitle === lastAutoTitle.current) {
+      form.setValue("title", suggested, { shouldValidate: false });
+      lastAutoTitle.current = suggested;
+    }
+  }, [sourceUrl, sourceType]);
 
   useEffect(() => {
     if (!isPending) {
