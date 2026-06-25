@@ -300,60 +300,111 @@ export async function parsePdfText(base64: string): Promise<string> {
   return text.slice(0, 15000);
 }
 
+const DOC_EXTS = new Set([".md", ".txt", ".rst", ".adoc", ".mdx"]);
+const CODE_EXTS = new Set([".js", ".ts", ".jsx", ".tsx", ".py", ".go", ".rs", ".java", ".c", ".cpp", ".h", ".rb", ".php", ".swift", ".kt", ".cs", ".ex", ".exs", ".elm"]);
+const CONFIG_NAMES = new Set(["package.json", "openapi.yaml", "openapi.json", "pyproject.toml", "cargo.toml", "go.mod", "gemfile", "requirements.txt"]);
+const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", "vendor", "__pycache__", ".next", "coverage", ".turbo", "target", "out", ".cache"]);
+
+const TOTAL_BUDGET = 60_000;
+const FILE_BUDGET = 5_000;
+const MAX_FILES = 60;
+
+function filePriority(path: string): number {
+  const basename = path.split("/").pop()!.toLowerCase();
+  const ext = basename.includes(".") ? `.${basename.split(".").pop()!}` : "";
+  if (basename === "readme.md") return 0;
+  if (DOC_EXTS.has(ext)) return 1;
+  if (CONFIG_NAMES.has(basename)) return 2;
+  if (CODE_EXTS.has(ext)) return 3;
+  return 99;
+}
+
 export async function fetchGithubText(repoUrl: string): Promise<string> {
   const match = repoUrl.match(/github\.com\/([^/]+)\/([^/?#]+)/);
   if (!match) {
     throw new Error("Not a valid GitHub repository URL (expected github.com/owner/repo)");
   }
-  const [, owner, repo] = match;
+  const [, owner, rawRepo] = match;
+  const repo = rawRepo.replace(/\.git$/, "");
   const apiBase = `https://api.github.com/repos/${owner}/${repo}`;
   const headers: Record<string, string> = {
     "User-Agent": "XanaNodeAugment/1.0",
     Accept: "application/vnd.github.v3+json",
   };
 
-  const parts: string[] = [];
-
-  const [infoRes, readmeRes] = await Promise.all([
-    fetch(apiBase, { headers, signal: AbortSignal.timeout(10000) }),
-    fetch(`${apiBase}/readme`, { headers, signal: AbortSignal.timeout(10000) }),
-  ]);
-
-  if (infoRes.ok) {
-    const info = await infoRes.json() as { full_name: string; description?: string; language?: string; topics?: string[] };
-    parts.push(
-      `Repository: ${info.full_name}\nDescription: ${info.description ?? "(none)"}\nLanguage: ${info.language ?? "(unknown)"}\nTopics: ${(info.topics ?? []).join(", ") || "(none)"}`
-    );
-  } else {
+  // 1. Repo metadata + default branch
+  const infoRes = await fetch(apiBase, { headers, signal: AbortSignal.timeout(10000) });
+  if (!infoRes.ok) {
     throw new Error(`GitHub API error ${infoRes.status}: repository not found or not accessible`);
   }
+  const info = await infoRes.json() as {
+    full_name: string; description?: string; language?: string;
+    topics?: string[]; default_branch: string;
+  };
 
-  if (readmeRes.ok) {
-    const readme = await readmeRes.json() as { content: string };
-    const readmeText = Buffer.from(readme.content, "base64").toString("utf-8");
-    parts.push(`\nREADME:\n${readmeText.slice(0, 8000)}`);
+  const parts: string[] = [
+    `Repository: ${info.full_name}\nDescription: ${info.description ?? "(none)"}\nLanguage: ${info.language ?? "(unknown)"}\nTopics: ${(info.topics ?? []).join(", ") || "(none)"}`,
+  ];
+
+  // 2. Full recursive file tree (one API call)
+  const branch = info.default_branch || "main";
+  const treeRes = await fetch(`${apiBase}/git/trees/${branch}?recursive=1`, {
+    headers,
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!treeRes.ok) {
+    throw new Error(`GitHub tree API error ${treeRes.status}`);
+  }
+  const treeData = await treeRes.json() as {
+    tree: Array<{ path: string; type: string; size?: number }>;
+    truncated?: boolean;
+  };
+
+  if (treeData.truncated) {
+    logger.warn({ owner, repo }, "GitHub tree was truncated (very large repo)");
   }
 
-  const contentsRes = await fetch(`${apiBase}/contents`, { headers, signal: AbortSignal.timeout(10000) });
-  if (contentsRes.ok) {
-    const contents = await contentsRes.json() as Array<{ type: string; name: string; url: string; download_url?: string }>;
-    if (Array.isArray(contents)) {
-      const mdFiles = contents
-        .filter(f => f.type === "file" && f.name.toLowerCase().endsWith(".md") && f.name.toLowerCase() !== "readme.md")
-        .slice(0, 3);
+  // 3. Filter to meaningful, reasonably-sized files
+  const candidates = (treeData.tree ?? [])
+    .filter((f) => {
+      if (f.type !== "blob" || !f.path) return false;
+      if (f.size && f.size > 150_000) return false;
+      const segments = f.path.split("/");
+      if (segments.some((s) => SKIP_DIRS.has(s.toLowerCase()))) return false;
+      const basename = segments.pop()!.toLowerCase();
+      const ext = basename.includes(".") ? `.${basename.split(".").pop()!}` : "";
+      return DOC_EXTS.has(ext) || CODE_EXTS.has(ext) || CONFIG_NAMES.has(basename);
+    })
+    .sort((a, b) => filePriority(a.path) - filePriority(b.path) || (a.size ?? 0) - (b.size ?? 0))
+    .slice(0, MAX_FILES);
 
-      for (const file of mdFiles) {
-        if (!file.download_url) continue;
-        const fileRes = await fetch(file.download_url, { headers, signal: AbortSignal.timeout(8000) });
-        if (fileRes.ok) {
-          const fileText = await fileRes.text();
-          parts.push(`\n${file.name}:\n${fileText.slice(0, 3000)}`);
-        }
-      }
+  // 4. Fetch each file from raw.githubusercontent.com (no rate-limit hit)
+  const rawBase = `https://raw.githubusercontent.com/${owner}/${repo}/${branch}`;
+  let totalChars = parts[0].length;
+
+  const fetches = candidates.map(async (file) => {
+    try {
+      const res = await fetch(`${rawBase}/${file.path}`, { signal: AbortSignal.timeout(8000) });
+      if (!res.ok) return null;
+      const text = await res.text();
+      return `\n\n--- ${file.path} ---\n${text.slice(0, FILE_BUDGET)}`;
+    } catch {
+      return null;
     }
+  });
+
+  const results = await Promise.all(fetches);
+  for (const section of results) {
+    if (!section) continue;
+    if (totalChars + section.length > TOTAL_BUDGET) break;
+    parts.push(section);
+    totalChars += section.length;
   }
 
-  const combined = parts.join("\n\n");
-  logger.info({ owner, repo, chars: combined.length }, "GitHub repo fetched");
-  return combined.slice(0, 15000);
+  const combined = parts.join("\n");
+  logger.info(
+    { owner, repo, branch, fileCount: candidates.length, chars: combined.length, truncated: treeData.truncated },
+    "GitHub repo fetched"
+  );
+  return combined.slice(0, TOTAL_BUDGET);
 }

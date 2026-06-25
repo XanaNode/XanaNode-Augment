@@ -343,7 +343,7 @@ export default function NewSession() {
                     )}
                   />
                   <p className="text-xs" style={{ color: "var(--xana-text-muted)" }}>
-                    Fetches the README and top-level markdown files from a public repository.
+                    Walks the full repository tree — docs, source files, configs — up to 60 files. Public repos only.
                   </p>
                 </TabsContent>
               </Tabs>
