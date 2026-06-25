@@ -13,13 +13,13 @@ function slugify(text: string): string {
 }
 
 function toProtocolNodeId(rawId: string, type: string, title: string): string {
-  return `augment:${type}/${slugify(title)}`;
+  return `xananode.augment:${type}/${slugify(title)}`;
 }
 
 function toProtocolRelId(fromProtocolId: string, type: string, toProtocolId: string): string {
   const fromSlug = fromProtocolId.split("/").pop() ?? "from";
   const toSlug = toProtocolId.split("/").pop() ?? "to";
-  return `augment:relationship/${fromSlug}--${type}--${toSlug}`;
+  return `xananode.augment:relationship/${fromSlug}--${type}--${toSlug}`;
 }
 
 export default function SessionSubstrate() {
@@ -46,7 +46,7 @@ export default function SessionSubstrate() {
     if (!substrate) return;
 
     const builtAt = new Date().toISOString();
-    const nsId = `augment.session-${sessionId}`;
+    const nsId = `xananode.augment/session-${sessionId}`;
 
     const rawIdToProtocolId = new Map<string, string>();
     for (const node of substrate.nodes) {
@@ -95,13 +95,13 @@ export default function SessionSubstrate() {
       id: nsId,
       name: substrate.sessionTitle,
       version: "1.0.0",
-      namespace: "augment",
+      namespace: "xananode.augment",
       schema_version: "xananode-core@0.5.0",
       description: `XanaNode substrate exported from Augment session: ${substrate.sessionTitle}`,
       repository: { type: "local", url: "local", default_branch: "main" },
       pack: {
         mode: "imported",
-        built_by: "xananode-augment",
+        built_by: "xananode.augment",
         portable: true,
         built_at: builtAt,
       },

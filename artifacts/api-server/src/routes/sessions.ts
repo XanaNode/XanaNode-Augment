@@ -326,7 +326,7 @@ router.get("/sessions/:id/substrate", async (req, res): Promise<void> => {
   const nodes = accepted
     .filter((c) => c.kind === "node")
     .map((c) => ({
-      id: `xana://augment/node/${c.id}`,
+      id: `xananode.augment:node/${c.id}`,
       type: c.nodeType ?? "concept",
       title: c.title,
       summary: c.summary ?? null,
@@ -334,7 +334,7 @@ router.get("/sessions/:id/substrate", async (req, res): Promise<void> => {
     }));
 
   const nodeIdMap = new Map(
-    accepted.filter((c) => c.kind === "node").map((c) => [c.id, `xana://augment/node/${c.id}`])
+    accepted.filter((c) => c.kind === "node").map((c) => [c.id, `xananode.augment:node/${c.id}`])
   );
 
   const relationships = accepted
@@ -347,7 +347,7 @@ router.get("/sessions/:id/substrate", async (req, res): Promise<void> => {
         nodeIdMap.has(c.toCandidateId!)
     )
     .map((c) => ({
-      id: `xana://augment/rel/${c.id}`,
+      id: `xananode.augment:relationship/${c.id}`,
       type: c.relationshipType ?? "related_to",
       from: nodeIdMap.get(c.fromCandidateId!)!,
       to: nodeIdMap.get(c.toCandidateId!)!,

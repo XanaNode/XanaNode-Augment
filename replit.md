@@ -38,7 +38,7 @@ A document-to-knowledge-structure prototype: paste or fetch source documents, tr
 - Contract-first: OpenAPI spec → Orval generates both Zod validators and React Query hooks. Never write raw fetch calls.
 - Orval collision rule: endpoints with BOTH path params AND query params generate colliding types in Orval. Keep query params off such endpoints; filter client-side instead.
 - AI extraction is synchronous in the POST `/sessions/:id/extract` handler (long-poll OK for prototype; background queue if needed later).
-- Substrate export builds XanaNode-compatible URIs (`xana://augment/node/{id}`) from accepted candidates.
+- Substrate export uses namespace `xananode.augment` throughout — node IDs: `xananode.augment:type/slug`, rel IDs: `xananode.augment:relationship/…`, manifest namespace + built_by both set to `xananode.augment`.
 - `refreshSessionCounts()` is exported from sessions.ts and imported by candidates.ts to keep `candidateCount`/`acceptedCount`/`rejectedCount` columns in sync after each review action.
 
 ## Product
