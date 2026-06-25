@@ -1,5 +1,6 @@
 import { anthropic } from "@workspace/integrations-anthropic-ai";
 import { logger } from "./logger";
+import pdfParse from "pdf-parse";
 
 export interface ExtractedCandidate {
   kind: "node" | "relationship";
@@ -182,4 +183,70 @@ export async function fetchUrlText(url: string): Promise<string> {
     .trim();
 
   return text.slice(0, 15000);
+}
+
+export async function parsePdfText(base64: string): Promise<string> {
+  const buffer = Buffer.from(base64, "base64");
+  const data = await pdfParse(buffer);
+  const text = data.text.replace(/\s+/g, " ").trim();
+  logger.info({ pages: data.numpages, chars: text.length }, "PDF parsed");
+  return text.slice(0, 15000);
+}
+
+export async function fetchGithubText(repoUrl: string): Promise<string> {
+  const match = repoUrl.match(/github\.com\/([^/]+)\/([^/?#]+)/);
+  if (!match) {
+    throw new Error("Not a valid GitHub repository URL (expected github.com/owner/repo)");
+  }
+  const [, owner, repo] = match;
+  const apiBase = `https://api.github.com/repos/${owner}/${repo}`;
+  const headers: HeadersInit = {
+    "User-Agent": "XanaNodeAugment/1.0",
+    Accept: "application/vnd.github.v3+json",
+  };
+
+  const parts: string[] = [];
+
+  const [infoRes, readmeRes] = await Promise.all([
+    fetch(apiBase, { headers, signal: AbortSignal.timeout(10000) }),
+    fetch(`${apiBase}/readme`, { headers, signal: AbortSignal.timeout(10000) }),
+  ]);
+
+  if (infoRes.ok) {
+    const info = await infoRes.json() as { full_name: string; description?: string; language?: string; topics?: string[] };
+    parts.push(
+      `Repository: ${info.full_name}\nDescription: ${info.description ?? "(none)"}\nLanguage: ${info.language ?? "(unknown)"}\nTopics: ${(info.topics ?? []).join(", ") || "(none)"}`
+    );
+  } else {
+    throw new Error(`GitHub API error ${infoRes.status}: repository not found or not accessible`);
+  }
+
+  if (readmeRes.ok) {
+    const readme = await readmeRes.json() as { content: string };
+    const readmeText = Buffer.from(readme.content, "base64").toString("utf-8");
+    parts.push(`\nREADME:\n${readmeText.slice(0, 8000)}`);
+  }
+
+  const contentsRes = await fetch(`${apiBase}/contents`, { headers, signal: AbortSignal.timeout(10000) });
+  if (contentsRes.ok) {
+    const contents = await contentsRes.json() as Array<{ type: string; name: string; url: string; download_url?: string }>;
+    if (Array.isArray(contents)) {
+      const mdFiles = contents
+        .filter(f => f.type === "file" && f.name.toLowerCase().endsWith(".md") && f.name.toLowerCase() !== "readme.md")
+        .slice(0, 3);
+
+      for (const file of mdFiles) {
+        if (!file.download_url) continue;
+        const fileRes = await fetch(file.download_url, { headers, signal: AbortSignal.timeout(8000) });
+        if (fileRes.ok) {
+          const fileText = await fileRes.text();
+          parts.push(`\n${file.name}:\n${fileText.slice(0, 3000)}`);
+        }
+      }
+    }
+  }
+
+  const combined = parts.join("\n\n");
+  logger.info({ owner, repo, chars: combined.length }, "GitHub repo fetched");
+  return combined.slice(0, 15000);
 }

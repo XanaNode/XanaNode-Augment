@@ -12,4 +12,6 @@ export type SessionSourceType = typeof SessionSourceType[keyof typeof SessionSou
 export const SessionSourceType = {
   text: 'text',
   url: 'url',
+  pdf: 'pdf',
+  github: 'github',
 } as const;

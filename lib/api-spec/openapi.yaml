@@ -281,7 +281,7 @@ components:
           type: string
         sourceType:
           type: string
-          enum: [text, url]
+          enum: [text, url, pdf, github]
         sourceText:
           type: ["string", "null"]
         sourceUrl:
@@ -318,7 +318,7 @@ components:
           minLength: 1
         sourceType:
           type: string
-          enum: [text, url]
+          enum: [text, url, pdf, github]
         sourceText:
           type: ["string", "null"]
         sourceUrl:

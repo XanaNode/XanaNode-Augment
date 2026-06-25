@@ -20,7 +20,7 @@ import {
   BulkReviewResponse,
   GetOverviewStatsResponse,
 } from "@workspace/api-zod";
-import { extractCandidatesFromText, fetchUrlText } from "../lib/extractor";
+import { extractCandidatesFromText, fetchUrlText, parsePdfText, fetchGithubText } from "../lib/extractor";
 import { ser } from "../lib/serialize";
 
 const router: IRouter = Router();
@@ -121,6 +121,18 @@ router.post("/sessions/:id/extract", async (req, res): Promise<void> => {
 
     if (session.sourceType === "url" && session.sourceUrl) {
       text = await fetchUrlText(session.sourceUrl);
+      await db
+        .update(sessionsTable)
+        .set({ sourceText: text })
+        .where(eq(sessionsTable.id, params.data.id));
+    } else if (session.sourceType === "pdf" && session.sourceText) {
+      text = await parsePdfText(session.sourceText);
+      await db
+        .update(sessionsTable)
+        .set({ sourceText: text })
+        .where(eq(sessionsTable.id, params.data.id));
+    } else if (session.sourceType === "github" && session.sourceUrl) {
+      text = await fetchGithubText(session.sourceUrl);
       await db
         .update(sessionsTable)
         .set({ sourceText: text })

@@ -19,6 +19,8 @@ export type SessionSourceType = typeof SessionSourceType[keyof typeof SessionSou
 export const SessionSourceType = {
   text: 'text',
   url: 'url',
+  pdf: 'pdf',
+  github: 'github',
 } as const;
 
 export type SessionStatus = typeof SessionStatus[keyof typeof SessionStatus];
@@ -53,6 +55,8 @@ export type SessionInputSourceType = typeof SessionInputSourceType[keyof typeof 
 export const SessionInputSourceType = {
   text: 'text',
   url: 'url',
+  pdf: 'pdf',
+  github: 'github',
 } as const;
 
 export interface SessionInput {
