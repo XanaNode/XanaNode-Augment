@@ -1,0 +1,1138 @@
+place
+82%
+San Antonio,
+Reject
+Accept
+person
+85%
+Theodor Holm Nelson
+Reject
+Accept
+person
+85%
+Cyrano de Bergerac,
+Reject
+Accept
+person
+85%
+Emmy Awards
+Reject
+Accept
+person
+85%
+Ralph Nelson
+Reject
+Accept
+person
+85%
+Celeste Holm
+Reject
+Accept
+person
+85%
+John C. Lilly
+Reject
+Accept
+person
+85%
+Gregory Bateson
+Reject
+Accept
+person
+85%
+PhD
+Reject
+Accept
+person
+85%
+Nelson Organization
+Reject
+Accept
+person
+85%
+Mark S. Miller
+Reject
+Accept
+person
+85%
+Stuart Greene,
+Reject
+Accept
+person
+85%
+Santa Cruz
+Reject
+Accept
+person
+85%
+Gary
+Reject
+Accept
+person
+85%
+Cal Daniels
+Reject
+Accept
+person
+85%
+Lee's
+Reject
+Accept
+person
+85%
+Nelson's
+Reject
+Accept
+person
+85%
+Peter Schickele
+Reject
+Accept
+person
+85%
+Yuri Rubinsky
+Reject
+Accept
+person
+85%
+Steve Wozniak
+Reject
+Accept
+person
+85%
+Howard
+Reject
+Accept
+person
+85%
+Stewart Brand
+Reject
+Accept
+person
+85%
+Satoshi
+Reject
+Accept
+person
+85%
+Doug Englebart
+Reject
+Accept
+person
+85%
+van Dam
+Reject
+Accept
+person
+85%
+André Leroi-Gourhan
+Reject
+Accept
+person
+85%
+Benjamin H. Bratton
+Reject
+Accept
+person
+85%
+Bruno Latour
+Reject
+Accept
+person
+85%
+Daniel Miller
+Reject
+Accept
+person
+85%
+Donna Haraway
+Reject
+Accept
+person
+85%
+Edmund Snow Carpenter
+Reject
+Accept
+person
+85%
+Gabriella Coleman
+Reject
+Accept
+person
+85%
+John Leland (journalist)
+Reject
+Accept
+person
+85%
+Leslie White
+Reject
+Accept
+person
+85%
+Lewis H. Morgan
+Reject
+Accept
+person
+85%
+Marcel Mauss
+Reject
+Accept
+person
+85%
+Mark Fisher
+Reject
+Accept
+person
+85%
+Marshall McLuhan
+Reject
+Accept
+person
+85%
+Mike Wesch
+Reject
+Accept
+person
+85%
+Ito
+Reject
+Accept
+person
+85%
+Nick Land
+Reject
+Accept
+person
+85%
+Paul Virilio
+Reject
+Accept
+person
+85%
+Ray Brassier
+Reject
+Accept
+person
+85%
+Reza Negarestani
+Reject
+Accept
+person
+85%
+Roy Ellen
+Reject
+Accept
+person
+85%
+Sadie Plant
+Reject
+Accept
+person
+85%
+Tom Boellstorff
+Reject
+Accept
+place
+82%
+Chicago
+Reject
+Accept
+place
+82%
+Greenwich Village
+Reject
+Accept
+place
+82%
+Miami, Florida,
+Reject
+Accept
+person
+85%
+Ted
+Reject
+Accept
+place
+82%
+San Francisco Bay Area
+Reject
+Accept
+place
+82%
+Oxford
+Reject
+Accept
+place
+82%
+"Complex Information
+Reject
+Accept
+place
+82%
+Illinois
+Reject
+Accept
+place
+82%
+Brisbane
+Reject
+Accept
+place
+82%
+Memorial Award
+Reject
+Accept
+place
+82%
+France
+Reject
+Accept
+place
+82%
+Wendy Hall
+Reject
+Accept
+place
+82%
+Southampton, UK:
+Reject
+Accept
+place
+82%
+Museum (Manhattan)
+Reject
+Accept
+organization
+82%
+Wikipedia
+Reject
+Accept
+organization
+82%
+Wadham College,
+Reject
+Accept
+organization
+82%
+Harvard University
+Reject
+Accept
+organization
+82%
+Keio University
+Reject
+Accept
+organization
+82%
+Swarthmore College
+Reject
+Accept
+organization
+82%
+University of Chicago
+Reject
+Accept
+organization
+82%
+Communication Research Institute
+Reject
+Accept
+organization
+82%
+Vassar College.
+Reject
+Accept
+organization
+82%
+Computer Lib/Dream Machines
+Reject
+Accept
+organization
+82%
+Literary Machines
+Reject
+Accept
+organization
+82%
+Brown University
+Reject
+Accept
+organization
+82%
+van Dam's group;
+Reject
+Accept
+organization
+82%
+Bell Labs
+Reject
+Accept
+organization
+82%
+University of Illinois
+Reject
+Accept
+organization
+82%
+Computopia Corporation
+Reject
+Accept
+organization
+82%
+IBM, Brown University, Western Electric,
+Reject
+Accept
+organization
+82%
+University of California
+Reject
+Accept
+organization
+82%
+Jewish Museum,
+Reject
+Accept
+organization
+82%
+Fretheim Chartering Corporation
+Reject
+Accept
+organization
+82%
+Intelligence Agency
+Reject
+Accept
+organization
+82%
+Autodesk
+Reject
+Accept
+organization
+82%
+Xanadu Operating Group
+Reject
+Accept
+organization
+82%
+Hokkaido University
+Reject
+Accept
+organization
+82%
+University of Southampton
+Reject
+Accept
+organization
+82%
+University of Nottingham
+Reject
+Accept
+concept
+72%
+YouTube
+Reject
+Accept
+concept
+72%
+Version management
+Reject
+Accept
+concept
+72%
+Microsoft Press
+Reject
+Accept
+concept
+72%
+IBM
+Reject
+Accept
+concept
+72%
+Google
+Reject
+Accept
+concept
+72%
+Chapman University
+Reject
+Accept
+concept
+72%
+Byte (magazine)
+Reject
+Accept
+concept
+72%
+PBS's
+Reject
+Accept
+concept
+72%
+Mindful Press.
+Reject
+Accept
+concept
+72%
+British Computing Society.
+Reject
+Accept
+concept
+72%
+Seventh WWW Conference
+Reject
+Accept
+concept
+72%
+Byte magazine
+Reject
+Accept
+concept
+72%
+ACM National Conference,
+Reject
+Accept
+concept
+72%
+Deering-Milliken Research Corporation.
+Reject
+Accept
+concept
+72%
+Western Electric,
+Reject
+Accept
+concept
+72%
+San
+Reject
+Accept
+concept
+72%
+Evanston, Illinois.
+Reject
+Accept
+concept
+65%
+Wikipedia Article:
+Reject
+Accept
+concept
+65%
+Ted Nelson
+Reject
+Accept
+concept
+65%
+Arts et
+Reject
+Accept
+concept
+65%
+Lettres | Short description
+Reject
+Accept
+concept
+65%
+Wikidata | Swarthmore College alumni | Ted Nelson
+Reject
+Accept
+concept
+65%
+=== Article Text ===
+Reject
+Accept
+concept
+65%
+June 17,
+Reject
+Accept
+concept
+65%
+his profile
+Reject
+Accept
+concept
+65%
+a Cyrano de Bergerac,
+Reject
+Accept
+concept
+65%
+His parents' marriage
+Reject
+Accept
+concept
+65%
+his grandparents,
+Reject
+Accept
+concept
+65%
+Social Relations,
+Reject
+Accept
+concept
+65%
+writing system
+Reject
+Accept
+concept
+65%
+his PhD
+Reject
+Accept
+concept
+65%
+Nelson first
+Reject
+Accept
+concept
+65%
+the name Xanadu
+Reject
+Accept
+concept
+65%
+his adult life
+Reject
+Accept
+concept
+65%
+his career,
+Reject
+Accept
+concept
+65%
+his work
+Reject
+Accept
+claim
+63%
+URL: https://en.wikipedia.org/wiki/Ted_Nelson
+"URL: https://en.wikipedia.org/wiki/Ted_Nelson"
+Reject
+Accept
+claim
+63%
+Theodor Holm Nelson (born June 17, 1937) is an American pioneer of information t
+"Theodor Holm Nelson (born June 17, 1937) is an American pioneer of information technology, philosopher of computer science, and sociologist."
+Reject
+Accept
+claim
+63%
+He coined the terms hypertext and hypermedia in 1963 and published them in 1965.
+"He coined the terms hypertext and hypermedia in 1963 and published them in 1965."
+Reject
+Accept
+claim
+63%
+According to his profile published in Forbes in 1997, Nelson "sees himself as a
+"According to his profile published in Forbes in 1997, Nelson "sees himself as a literary romantic, like a Cyrano de Bergerac, or 'the Orson Welles of software'.""
+Reject
+Accept
+claim
+63%
+Nelson is the son of Emmy Award–winning director Ralph Nelson and Academy Award‍
+"Nelson is the son of Emmy Award–winning director Ralph Nelson and Academy Award‍–‍winning actress Celeste Holm."
+Reject
+Accept
+claim
+63%
+His parents' marriage was brief and he was mostly raised by his grandparents, fi
+"His parents' marriage was brief and he was mostly raised by his grandparents, first in Chicago and later in Greenwich Village."
+Reject
+Accept
+claim
+63%
+Nelson earned a B.A. in philosophy from Swarthmore College in 1959.
+"Nelson earned a B.A. in philosophy from Swarthmore College in 1959."
+Reject
+Accept
+claim
+63%
+After Harvard, Nelson worked as a photographer and filmmaker for a year at John
+"After Harvard, Nelson worked as a photographer and filmmaker for a year at John C. Lilly's Communication Research Institute in Miami, Florida, where he briefly shared an office with Gregory Bateson."
+Reject
+Accept
+claim
+63%
+From 1964 to 1966, he was an instructor in sociology at Vassar College.
+"From 1964 to 1966, he was an instructor in sociology at Vassar College."
+Reject
+Accept
+claim
+63%
+Much later in life, in 2002, Nelson obtained his PhD in media and governance fro
+"Much later in life, in 2002, Nelson obtained his PhD in media and governance from Keio University."
+Reject
+Accept
+claim
+63%
+Nelson first conceived of what would become Project Xanadu in the early 1960s, w
+"Nelson first conceived of what would become Project Xanadu in the early 1960s, with the goal of creating a computer network with a simple user interface."
+Reject
+Accept
+claim
+63%
+He started referring to this project to others using the name Xanadu in 1966.
+"He started referring to this project to others using the name Xanadu in 1966."
+Reject
+Accept
+claim
+63%
+The effort is documented in the books Computer Lib/Dream Machines (1974), The Ho
+"The effort is documented in the books Computer Lib/Dream Machines (1974), The Home Computer Revolution (1977) and Literary Machines (1981)."
+Reject
+Accept
+claim
+63%
+Much of his adult life has been devoted to working on Xanadu and advocating for
+"Much of his adult life has been devoted to working on Xanadu and advocating for it."
+Reject
+Accept
+claim
+63%
+Nelson also conducted research and development under the auspices of the Nelson
+"Nelson also conducted research and development under the auspices of the Nelson Organization (founder and president; 1968–1972) and the Computopia Corporation (co-founder; 1977–1978)."
+Reject
+Accept
+claim
+63%
+From 1980 to 1981, he was the editor of Creative Computing.
+"From 1980 to 1981, he was the editor of Creative Computing."
+Reject
+Accept
+claim
+63%
+More recently, he has taught classes at Chapman University and the University of
+"More recently, he has taught classes at Chapman University and the University of California, Santa Cruz."
+Reject
+Accept
+claim
+63%
+The Xanadu project failed to flourish, for a variety of reasons which are disput
+"The Xanadu project failed to flourish, for a variety of reasons which are disputed."
+Reject
+Accept
+claim
+63%
+Journalist Gary Wolf published an unflattering history of Nelson and his project
+"Journalist Gary Wolf published an unflattering history of Nelson and his project in the June 1995 issue of Wired, calling it "the longest-running vaporware project in the history of computing"."
+Reject
+Accept
+claim
+63%
+On his own website, Nelson expressed his disgust with the criticisms, referring
+"On his own website, Nelson expressed his disgust with the criticisms, referring to Wolf as "Gory Jackal", and threatened to sue him."
+Reject
+Accept
+claim
+63%
+He also outlined his objections in a letter to Wired, and released a detailed re
+"He also outlined his objections in a letter to Wired, and released a detailed rebuttal of the article."
+Reject
+Accept
+claim
+63%
+Jaron Lanier explained the difference between the World Wide Web and Nelson's vi
+"Jaron Lanier explained the difference between the World Wide Web and Nelson's vision, and the implications:"
+Reject
+Accept
+claim
+63%
+A core technical difference between a Nelsonian network and what we have become
+"A core technical difference between a Nelsonian network and what we have become familiar with online is that [Nelson's] network links were two-way instead of one-way."
+Reject
+Accept
+claim
+63%
+In a network with two-way links, each node knows what other nodes are linked to
+"In a network with two-way links, each node knows what other nodes are linked to it. ... Two-way linking would preserve context."
+Reject
+Accept
+claim
+63%
+It's a small simple change in how online information should be stored that could
+"It's a small simple change in how online information should be stored that couldn't have vaster implications for culture and the economy."
+Reject
+Accept
+mentions
+60%
+Yuri Rubinsky
+Memorial Award
+Yuri Rubinsky mentions Memorial Award
+Reject
+Accept
+mentions
+60%
+Ted
+Wikipedia
+Ted mentions Wikipedia
+Reject
+Accept
+mentions
+60%
+Ted
+Oxford
+Ted mentions Oxford
+Reject
+Accept
+mentions
+60%
+Theodor Holm Nelson
+June 17,
+Theodor Holm Nelson mentions June 17,
+Reject
+Accept
+authored
+60%
+Cyrano de Bergerac,
+his profile
+Cyrano de Bergerac, authored his profile
+Reject
+Accept
+mentions
+60%
+Ralph Nelson
+Celeste Holm
+Ralph Nelson mentions Celeste Holm
+Reject
+Accept
+mentions
+60%
+Chicago
+Greenwich Village
+Chicago mentions Greenwich Village
+Reject
+Accept
+mentions
+60%
+Swarthmore College
+Nelson earned a B.A. in philosophy from Swarthmore College in 1959.
+Swarthmore College mentions Nelson earned a B.A. in philosophy from Swarthmore College in 1959.
+Reject
+Accept
+mentions
+60%
+Chicago
+Harvard University
+Chicago mentions Harvard University
+Reject
+Accept
+mentions
+60%
+John C. Lilly
+Gregory Bateson
+John C. Lilly mentions Gregory Bateson
+Reject
+Accept
+mentions
+60%
+Vassar College.
+From 1964 to 1966, he was an instructor in sociology at Vassar College.
+Vassar College. mentions From 1964 to 1966, he was an instructor in sociology at Vassar College.
+Reject
+Accept
+mentions
+60%
+Ito
+writing system
+Ito mentions writing system
+Reject
+Accept
+mentions
+60%
+PhD
+Keio University
+PhD mentions Keio University
+Reject
+Accept
+mentions
+60%
+Nelson first
+Nelson first conceived of what would become Project Xanadu in the early 1960s, w
+Nelson first mentions Nelson first conceived of what would become Project Xanadu in the early 1960s, w
+Reject
+Accept
+mentions
+60%
+Ted
+the name Xanadu
+Ted mentions the name Xanadu
+Reject
+Accept
+mentions
+60%
+Ted
+Computer Lib/Dream Machines
+Ted mentions Computer Lib/Dream Machines
+Reject
+Accept
+mentions
+60%
+Ted
+his adult life
+Ted mentions his adult life
+Reject
+Accept
+mentions
+60%
+Ted
+van Dam
+Ted mentions van Dam
+Reject
+Accept
+mentions
+60%
+Ted
+Nelson Organization
+Ted mentions Nelson Organization
+Reject
+Accept
+mentions
+60%
+Brown University
+IBM, Brown University, Western Electric,
+Brown University mentions IBM, Brown University, Western Electric,
+Reject
+Accept
+mentions
+60%
+Nelson Organization
+Intelligence Agency
+Nelson Organization mentions Intelligence Agency
+Reject
+Accept
+authored
+60%
+Ito
+From 1980 to 1981, he was the editor of Creative Computing.
+Ito authored From 1980 to 1981, he was the editor of Creative Computing.
+Reject
+Accept
+mentions
+60%
+Mark S. Miller
+Stuart Greene,
+Mark S. Miller mentions Stuart Greene,
+Reject
+Accept
+mentions
+60%
+San Antonio,
+San Francisco Bay Area
+San Antonio, mentions San Francisco Bay Area
+Reject
+Accept
+mentions
+60%
+Oxford
+Wadham College,
+Oxford mentions Wadham College,
+Reject
+Accept
+mentions
+60%
+Santa Cruz
+University of California
+Santa Cruz mentions University of California
+Reject
+Accept
+authored
+60%
+Ted
+The Xanadu project failed to flourish, for a variety of reasons which are disput
+Ted authored The Xanadu project failed to flourish, for a variety of reasons which are disput
+Reject
+Accept
+authored
+60%
+Gary
+Journalist Gary Wolf published an unflattering history of Nelson and his project
+Gary authored Journalist Gary Wolf published an unflattering history of Nelson and his project
+Reject
+Accept
+mentions
+60%
+Ted
+Cal Daniels
+Ted mentions Cal Daniels
+Reject
+Accept
+mentions
+60%
+Ted
+Lee's
+Ted mentions Lee's
+Reject
+Accept
+authored
+60%
+Nelson's
+Jaron Lanier explained the difference between the World Wide Web and Nelson's vi
+Nelson's authored Jaron Lanier explained the difference between the World Wide Web and Nelson's vi
+Reject
+Accept
+authored
+60%
+Nelson's
+A core technical difference between a Nelsonian network and what we have become
+Nelson's authored A core technical difference between a Nelsonian network and what we have become
+Reject
+Accept
+mentions
+60%
+Peter Schickele
+Swarthmore College
+Peter Schickele mentions Swarthmore College
+Reject
+Accept
+mentions
+60%
+Ted
+"Complex Information
+Ted mentions "Complex Information
+Reject
+Accept
+mentions
+60%
+Ted
+Illinois
+Ted mentions Illinois
+Reject
+Accept
+mentions
+60%
+Ted
+Nelson's
+Ted mentions Nelson's
+Reject
+Accept
+authored
+60%
+Nelson's
+Byte magazine
+Nelson's authored Byte magazine
+Reject
+Accept
+mentions
+60%
+Yuri Rubinsky
+Brisbane
+Yuri Rubinsky mentions Brisbane
+Reject
+Accept
+mentions
+60%
+Ted
+France
+Ted mentions France
+Reject
+Accept
+mentions
+60%
+Steve Wozniak
+Wendy Hall
+Steve Wozniak mentions Wendy Hall
+Reject
+Accept
+mentions
+60%
+Stewart Brand
+Computer Lib/Dream Machines
+Stewart Brand mentions Computer Lib/Dream Machines
+Reject
+Accept
+mentions
+60%
+Ted
+Literary Machines
+Ted mentions Literary Machines
+Reject
+Accept
+mentions
+60%
+Southampton, UK:
+British Computing Society.
+Southampton, UK: mentions British Computing Society.
+Reject
+Accept
+mentions
+60%
+Ted
+YouTube
+Ted mentions YouTube
+Reject
+Accept
+mentions
+60%
+Ted
+Ted Nelson
+Ted mentions Ted Nelson
+Reject
+Accept
+mentions
+60%
+Ted
+University of Southampton
+Ted mentions University of Southampton
+Reject
+Accept
+mentions
+60%
+Ted
+PBS's
+Ted mentions PBS's
+Reject
+Accept
+mentions
+60%
+Ted
+Howard
+Ted mentions Howard
+Reject
+Accept
+mentions
+60%
+Illinois
+Evanston, Illinois.
+Illinois mentions Evanston, Illinois.
+Reject
+Accept
+mentions
+60%
+Museum (Manhattan)
+Jewish Museum,
+Museum (Manhattan) mentions Jewish Museum,
+Reject
+Accept
+mentions
+60%
+San Antonio,
+San
+San Antonio, mentions San
+Reject
+Accept
+mentions
+60%
+San Francisco Bay Area
+San
+San Francisco Bay Area mentions San
+Reject
+Accept
+mentions
+60%
+Chicago
+University of Chicago
+Chicago mentions University of Chicago
+Reject
+Accept
+mentions
+60%
+Chicago
+Illinois
+Chicago mentions Illinois
+Reject
+Accept

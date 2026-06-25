@@ -69,20 +69,74 @@ function dedupeStrings(arr: string[]): string[] {
   return merged;
 }
 
-/* ── POS-based span validator (uses compromise's own tagging) ───────────── */
+/* ── Guard: possessives ─────────────────────────────────────────────────── */
 
 /**
- * Ask compromise directly whether a span is valid for a given entity type.
- * This runs on short already-extracted strings, so the re-parse cost is low.
+ * Reject spans that are possessive phrases ("Nelson's", "van Dam's group").
+ * These are references *to* an entity, not the entity itself.
  */
+function isPossessive(text: string): boolean {
+  return /\u2019s\b|'s\b/.test(text) || /\bs'\s/.test(text);
+}
+
+/* ── Guard: comma-separated lists ──────────────────────────────────────── */
+
+/**
+ * Compromise sometimes wraps a run of entities in one span.
+ * Three or more comma-delimited segments → not a single entity.
+ */
+function isCommaSeparatedList(text: string): boolean {
+  return text.split(",").filter((p) => p.trim().length > 0).length >= 3;
+}
+
+/* ── Guard: slash-delimited book/film titles ────────────────────────────── */
+
+/**
+ * "Computer Lib/Dream Machines" — a slash mid-title is not an org name pattern.
+ */
+function isSlashTitle(text: string): boolean {
+  return /\w\/\w/.test(text);
+}
+
+/* ── Guard: academic degree tokens ─────────────────────────────────────── */
+
+const DEGREE_TOKENS = new Set([
+  "phd", "ph.d", "ph.d.", "m.a", "m.a.", "b.a", "b.a.",
+  "m.s", "m.s.", "ba", "ma", "mba", "md", "jd", "llb", "bsc", "msc",
+]);
+
+function isAcademicDegree(text: string): boolean {
+  const lower = normalize(text);
+  return DEGREE_TOKENS.has(lower);
+}
+
+/* ── Guard: non-geographic place noise ──────────────────────────────────── */
+
+/**
+ * Words that appear in "place" extractions but signal events, awards, or other
+ * non-geographic things that compromise mis-tags as locations.
+ */
+const NON_PLACE_WORDS = [
+  "award", "memorial", "prize", "conference", "summit", "symposium",
+  "museum", "gallery", "institute", "department", "school",
+  "press", "magazine", "journal", "corporation", "company", "inc",
+];
+
+function isNonGeographicPlace(text: string): boolean {
+  // Starts with a quotation mark → fragment of a title, not a place
+  if (/^["'\u201c\u2018]/.test(text)) return true;
+  const lower = text.toLowerCase();
+  return NON_PLACE_WORDS.some((w) => lower.includes(w));
+}
+
+/* ── POS-based span validator ───────────────────────────────────────────── */
+
 function posIsValid(text: string, mustBeProper = false): boolean {
   if (!text.trim() || text.length < 2) return false;
   const doc = nlp(text);
-  // Compromise already knows what verbs, prepositions, and conjunctions look like
   if (doc.has("#Verb")) return false;
   if (doc.has("#Preposition")) return false;
   if (doc.has("#Conjunction")) return false;
-  // A bare determiner with no proper noun is not an entity ("the", "a few")
   if (doc.has("#Determiner") && !doc.has("#ProperNoun")) return false;
   if (mustBeProper && !doc.has("#ProperNoun")) return false;
   return true;
@@ -95,24 +149,33 @@ function looksCapitalized(word: string): boolean {
 }
 
 /**
- * Receives a raw person span that has already passed posIsValid.
- * Handles one remaining failure mode: compromise sometimes glues two full
- * names together ("Tony Norman Bob Mimlitch") as one span.
- * Returns 0, 1, or 2 cleaned name strings.
+ * Validate and optionally split a raw person span.
+ *
+ * Rules applied here (in addition to upstream posIsValid):
+ * - Possessives dropped before this point via isPossessive()
+ * - Single-word names: must be ≥ 5 chars to avoid bare first names ("Ted",
+ *   "Gary", "Ito") while still allowing distinctive single names when they
+ *   genuinely appear alone. Single-word names that are only uppercase
+ *   initials/acronyms are dropped.
+ * - 4-word spans where every word is Capitalized → split into two 2-word names.
+ * - > 4 words → drop (unlikely to be a single person name).
  */
 function splitPersonSpan(raw: string): string[] {
   const words = raw.trim().split(/\s+/);
 
-  // Reject unreasonably long spans (> 4 words is almost certainly not one name)
   if (words.length > 4) return [];
 
-  // Four all-capitalized words → two First Last names stitched together
   if (words.length === 4 && words.every(looksCapitalized)) {
     return [`${words[0]} ${words[1]}`, `${words[2]} ${words[3]}`];
   }
 
-  // Drop single-word "names" that are lowercase (slipped through somehow)
-  if (words.length === 1 && !looksCapitalized(words[0])) return [];
+  // Single-word person: require ≥ 5 chars, must start with a capital followed
+  // by at least one lower-case letter (filters acronyms like "IBM" or "PhD").
+  if (words.length === 1) {
+    const w = words[0];
+    if (w.length < 5) return [];
+    if (!/^[A-Z][a-z]/.test(w)) return [];
+  }
 
   return [raw.trim()];
 }
@@ -140,7 +203,7 @@ function guessRelType(
   return "mentions";
 }
 
-/* ── Chunk-level NLP with POS filtering at the source ──────────────────── */
+/* ── Chunk-level NLP ────────────────────────────────────────────────────── */
 
 const CHUNK_SIZE = 80_000;
 const MAX_CHUNKS = 5;
@@ -148,25 +211,30 @@ const MAX_CHUNKS = 5;
 function runNlpOnChunk(chunk: string) {
   const doc = nlp(chunk);
 
-  // People and places must be proper nouns with no verbs/prepositions
   const people = (doc.people().json() as Array<{ text: string }>)
     .map((p) => p.text)
-    .filter((t) => posIsValid(t, /* mustBeProper */ true));
+    .filter((t) => posIsValid(t, true))
+    .filter((t) => !isPossessive(t))
+    .filter((t) => !isAcademicDegree(t));
 
   const places = (doc.places().json() as Array<{ text: string }>)
     .map((p) => p.text)
-    .filter((t) => posIsValid(t, true));
+    .filter((t) => posIsValid(t, true))
+    .filter((t) => !isPossessive(t))
+    .filter((t) => !isNonGeographicPlace(t));
 
   const orgs = (doc.organizations().json() as Array<{ text: string }>)
     .map((o) => o.text)
-    .filter((t) => posIsValid(t, true));
+    .filter((t) => posIsValid(t, true))
+    .filter((t) => !isPossessive(t))
+    .filter((t) => !isCommaSeparatedList(t))
+    .filter((t) => !isSlashTitle(t));
 
-  // Topics may include common nouns but still must not contain verbs
   const topics = (doc.topics().json() as Array<{ text: string }>)
     .map((t) => t.text)
-    .filter((t) => posIsValid(t, false));
+    .filter((t) => posIsValid(t, false))
+    .filter((t) => !isPossessive(t));
 
-  // Compound nouns for concept nodes: multi-word, no verbs
   const nouns = (doc.nouns().json() as Array<{ text: string }>)
     .map((n) => n.text)
     .filter((n) => {
@@ -233,11 +301,31 @@ export function extractCandidatesLocally(text: string): ExtractedCandidate[] {
   for (const raw of allPeople) {
     for (const name of splitPersonSpan(raw)) expandedPeople.push(name);
   }
-  for (const p of dedupeStrings(expandedPeople).slice(0, 60)) addNode(p, "person", undefined, 0.85);
-  for (const p of dedupeStrings(allPlaces).slice(0, 25)) addNode(p, "place", undefined, 0.82);
-  for (const o of dedupeStrings(allOrgs).slice(0, 25)) addNode(o, "organization", undefined, 0.82);
-  for (const t of dedupeStrings(allTopics).slice(0, 50)) addNode(t, "concept", undefined, 0.72);
-  for (const n of dedupeStrings(allNouns).slice(0, 30)) addNode(n, "concept", undefined, 0.65);
+  const dedupedPeople = dedupeStrings(expandedPeople);
+  const dedupedPlaces = dedupeStrings(allPlaces);
+  const dedupedOrgs = dedupeStrings(allOrgs);
+
+  for (const p of dedupedPeople.slice(0, 60)) addNode(p, "person", undefined, 0.85);
+  for (const p of dedupedPlaces.slice(0, 25)) addNode(p, "place", undefined, 0.82);
+  for (const o of dedupedOrgs.slice(0, 25)) addNode(o, "organization", undefined, 0.82);
+
+  // Build a normalised set of everything already emitted as person/place/org.
+  // Concepts and topics that duplicate these are noise — skip them.
+  const higherTypeNorms = new Set<string>([
+    ...dedupedPeople,
+    ...dedupedPlaces,
+    ...dedupedOrgs,
+  ].map(normalize));
+
+  const filteredTopics = dedupeStrings(allTopics).filter(
+    (t) => !higherTypeNorms.has(normalize(t))
+  );
+  const filteredNouns = dedupeStrings(allNouns).filter(
+    (n) => !higherTypeNorms.has(normalize(n))
+  );
+
+  for (const t of filteredTopics.slice(0, 50)) addNode(t, "concept", undefined, 0.72);
+  for (const n of filteredNouns.slice(0, 30)) addNode(n, "concept", undefined, 0.65);
 
   const questionSentences = allSentences.filter((s) => s.includes("?"));
   for (const q of dedupeStrings(questionSentences).slice(0, 20)) {
