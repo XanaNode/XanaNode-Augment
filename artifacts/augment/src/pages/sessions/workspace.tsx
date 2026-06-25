@@ -22,13 +22,116 @@ import {
   Sparkles,
   FileText,
   ListChecks,
+  Loader2,
+  Globe,
+  Github,
+  FileSearch,
+  Cpu,
+  Layers,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getNodeColor } from "@/lib/node-colors";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
-import type { Candidate } from "@workspace/api-client-react";
+import type { Candidate, Session } from "@workspace/api-client-react";
+
+type SourceType = Session["sourceType"];
+
+function getExtractionSteps(sourceType?: SourceType) {
+  const steps: { icon: React.ReactNode; label: string; detail: string }[] = [];
+  if (sourceType === "url") {
+    steps.push({ icon: <Globe className="w-4 h-4" />, label: "Fetching web page", detail: "Retrieving and cleaning HTML content" });
+  } else if (sourceType === "github") {
+    steps.push({ icon: <Github className="w-4 h-4" />, label: "Walking repository tree", detail: "Reading source files, docs, and configs" });
+  } else if (sourceType === "pdf") {
+    steps.push({ icon: <FileSearch className="w-4 h-4" />, label: "Parsing PDF document", detail: "Extracting text from pages" });
+  }
+  steps.push({ icon: <Cpu className="w-4 h-4" />, label: "Running extraction", detail: "Identifying nodes and relationships" });
+  steps.push({ icon: <Layers className="w-4 h-4" />, label: "Saving candidates", detail: "Writing results to your review queue" });
+  return steps;
+}
+
+function ExtractionProgress({ sourceType }: { sourceType?: SourceType }) {
+  const steps = getExtractionSteps(sourceType);
+  const [activeStep, setActiveStep] = useState(0);
+
+  useEffect(() => {
+    const durations = [3000, 9000, 1500];
+    let i = 0;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const advance = () => {
+      i++;
+      if (i < steps.length) {
+        setActiveStep(i);
+        timers.push(setTimeout(advance, durations[i] ?? 4000));
+      }
+    };
+    timers.push(setTimeout(advance, durations[0]));
+    return () => timers.forEach(clearTimeout);
+  }, [steps.length]);
+
+  return (
+    <div className="flex flex-col items-center justify-center py-16 px-8 space-y-8 animate-in fade-in duration-500">
+      <div
+        className="w-12 h-12 rounded-2xl flex items-center justify-center"
+        style={{ background: "var(--xana-accent-soft)", border: "1px solid var(--xana-accent-border)" }}
+      >
+        <Loader2 className="w-6 h-6 animate-spin" style={{ color: "var(--xana-accent)" }} />
+      </div>
+
+      <div className="w-full max-w-xs space-y-3">
+        {steps.map((step, i) => {
+          const done = i < activeStep;
+          const active = i === activeStep;
+          return (
+            <div key={i} className="flex items-start gap-3">
+              <div
+                className="w-7 h-7 rounded-lg flex items-center justify-center flex-none mt-0.5 transition-all duration-500"
+                style={{
+                  background: done
+                    ? "var(--xana-accent)"
+                    : active
+                    ? "rgba(85,214,190,0.12)"
+                    : "var(--xana-surface-elevated)",
+                  border: active ? "1px solid var(--xana-accent-border)" : "1px solid transparent",
+                  color: done ? "#04201a" : active ? "var(--xana-accent)" : "var(--xana-text-muted)",
+                  opacity: i > activeStep ? 0.35 : 1,
+                }}
+              >
+                {done ? <Check className="w-3.5 h-3.5" /> : active ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : step.icon}
+              </div>
+              <div style={{ opacity: i > activeStep ? 0.35 : 1, transition: "opacity 0.4s" }}>
+                <p
+                  className="text-sm font-medium leading-none mb-0.5"
+                  style={{ color: active ? "var(--xana-text)" : done ? "var(--xana-accent)" : "var(--xana-text-muted)" }}
+                >
+                  {step.label}
+                </p>
+                {active && (
+                  <p className="text-xs" style={{ color: "var(--xana-text-muted)" }}>
+                    {step.detail}
+                  </p>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Indeterminate progress bar */}
+      <div className="w-full max-w-xs h-1 rounded-full overflow-hidden" style={{ background: "var(--xana-surface-elevated)" }}>
+        <div
+          className="h-full rounded-full transition-all duration-1000"
+          style={{
+            width: `${Math.min(95, ((activeStep + 0.6) / steps.length) * 100)}%`,
+            background: "var(--xana-accent)",
+          }}
+        />
+      </div>
+    </div>
+  );
+}
 
 const RELATIONSHIP_COLORS: Record<string, { bg: string; color: string }> = {
   influences:   { bg: "rgba(167,139,250,0.12)", color: "#a78bfa" },
@@ -333,8 +436,9 @@ export default function SessionWorkspace() {
 
   if (sessionLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen" style={{ background: "var(--xana-bg)" }}>
-        <Skeleton className="h-8 w-64" style={{ background: "var(--xana-surface)" }} />
+      <div className="flex flex-col items-center justify-center min-h-screen gap-4" style={{ background: "var(--xana-bg)" }}>
+        <Loader2 className="w-8 h-8 animate-spin" style={{ color: "var(--xana-accent)" }} />
+        <p className="text-sm" style={{ color: "var(--xana-text-muted)" }}>Loading workspace…</p>
       </div>
     );
   }
@@ -458,12 +562,8 @@ export default function SessionWorkspace() {
 
       <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
         <div className="p-3 md:p-4 space-y-3 pb-20 w-full min-w-0">
-          {candidatesLoading ? (
-            <div className="space-y-4">
-              {[...Array(3)].map((_, i) => (
-                <Skeleton key={i} className="h-44 w-full" style={{ background: "var(--xana-surface)" }} />
-              ))}
-            </div>
+          {candidatesLoading || session.status === "extracting" ? (
+            <ExtractionProgress sourceType={session.sourceType} />
           ) : filteredCandidates.length === 0 ? (
             <div className="text-center py-20" style={{ color: "var(--xana-text-muted)" }}>
               <p className="italic" style={{ fontFamily: "var(--app-font-serif)", fontSize: "1.1rem" }}>

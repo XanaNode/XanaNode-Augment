@@ -3,8 +3,8 @@ import { useLocation } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { useRef, useState } from "react";
-import { Brain, FileText, Link as LinkIcon, Loader2, Github, Upload, X, FileUp } from "lucide-react";
+import { useRef, useState, useEffect } from "react";
+import { Brain, FileText, Link as LinkIcon, Loader2, Github, Upload, X, FileUp, Check, Clock } from "lucide-react";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -35,12 +35,93 @@ const formSchema = z.object({
 
 type FormValues = z.infer<typeof formSchema>;
 
+function getSteps(sourceType: FormValues["sourceType"]) {
+  const common = [
+    { id: "create", label: "Creating session" },
+    { id: "extract", label: "Running extraction" },
+    { id: "finalise", label: "Finalising nodes" },
+  ];
+  if (sourceType === "url") {
+    return [common[0], { id: "fetch", label: "Fetching web page" }, common[1], common[2]];
+  }
+  if (sourceType === "github") {
+    return [common[0], { id: "fetch", label: "Walking repository tree" }, common[1], common[2]];
+  }
+  if (sourceType === "pdf") {
+    return [common[0], { id: "parse", label: "Parsing PDF document" }, common[1], common[2]];
+  }
+  return common;
+}
+
+const STEP_DURATIONS: Record<string, number> = {
+  create: 600,
+  fetch: 3500,
+  parse: 1800,
+  extract: 8000,
+  finalise: 1000,
+};
+
+function ProgressSteps({
+  steps,
+  activeStep,
+}: {
+  steps: { id: string; label: string }[];
+  activeStep: number;
+}) {
+  return (
+    <div className="space-y-2.5 py-2">
+      {steps.map((step, i) => {
+        const done = i < activeStep;
+        const active = i === activeStep;
+        return (
+          <div key={step.id} className="flex items-center gap-3">
+            <div
+              className="w-5 h-5 rounded-full flex items-center justify-center flex-none transition-all duration-300"
+              style={{
+                background: done
+                  ? "var(--xana-accent)"
+                  : active
+                  ? "rgba(85,214,190,0.15)"
+                  : "var(--xana-surface-elevated)",
+                border: active ? "1.5px solid var(--xana-accent)" : "1.5px solid transparent",
+              }}
+            >
+              {done ? (
+                <Check className="w-3 h-3" style={{ color: "#04201a" }} />
+              ) : active ? (
+                <Loader2 className="w-3 h-3 animate-spin" style={{ color: "var(--xana-accent)" }} />
+              ) : (
+                <Clock className="w-3 h-3" style={{ color: "var(--xana-text-muted)", opacity: 0.4 }} />
+              )}
+            </div>
+            <span
+              className="text-sm transition-all duration-300"
+              style={{
+                color: done
+                  ? "var(--xana-accent)"
+                  : active
+                  ? "var(--xana-text)"
+                  : "var(--xana-text-muted)",
+                opacity: i > activeStep ? 0.4 : 1,
+                fontWeight: active ? 500 : 400,
+              }}
+            >
+              {step.label}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function NewSession() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const createSession = useCreateSession();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [progressStep, setProgressStep] = useState(0);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -56,6 +137,31 @@ export default function NewSession() {
 
   const sourceType = form.watch("sourceType");
   const pdfName = form.watch("pdfName");
+  const isPending = createSession.isPending;
+  const steps = getSteps(sourceType);
+
+  useEffect(() => {
+    if (!isPending) {
+      setProgressStep(0);
+      return;
+    }
+    setProgressStep(0);
+    let current = 0;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+
+    const advance = () => {
+      current++;
+      if (current < steps.length) {
+        setProgressStep(current);
+        const delay = STEP_DURATIONS[steps[current]?.id ?? ""] ?? 2000;
+        timers.push(setTimeout(advance, delay));
+      }
+    };
+
+    const first = STEP_DURATIONS[steps[0]?.id ?? ""] ?? 600;
+    timers.push(setTimeout(advance, first));
+    return () => timers.forEach(clearTimeout);
+  }, [isPending]);
 
   const readPdfAsBase64 = (file: File): Promise<string> =>
     new Promise((resolve, reject) => {
@@ -98,7 +204,6 @@ export default function NewSession() {
       { data: { title: data.title, sourceType: data.sourceType, sourceText, sourceUrl } },
       {
         onSuccess: (session) => {
-          toast({ title: "Session created — extracting now…" });
           setLocation(`/sessions/${session.id}`);
         },
         onError: () => {
@@ -109,9 +214,7 @@ export default function NewSession() {
   };
 
   return (
-    <div
-      className="max-w-3xl mx-auto p-6 md:p-10 w-full animate-in fade-in duration-500"
-    >
+    <div className="max-w-3xl mx-auto p-6 md:p-10 w-full animate-in fade-in duration-500">
       <div className="mb-8">
         <h1
           className="text-4xl font-bold tracking-tight"
@@ -125,14 +228,51 @@ export default function NewSession() {
       </div>
 
       <div
-        className="rounded-2xl border p-6 md:p-8"
+        className="rounded-2xl border p-6 md:p-8 relative overflow-hidden"
         style={{
           background: "var(--xana-surface)",
           borderColor: "var(--xana-panel-border)",
         }}
       >
+        {/* Progress overlay while pending */}
+        {isPending && (
+          <div
+            className="absolute inset-0 z-10 flex flex-col justify-center px-10 animate-in fade-in duration-300"
+            style={{ background: "var(--xana-surface)" }}
+          >
+            <p
+              className="text-lg font-semibold mb-1"
+              style={{ fontFamily: "var(--app-font-serif)", color: "var(--xana-text)" }}
+            >
+              {form.getValues("title") || "Analysing document"}
+            </p>
+            <p className="text-sm mb-6" style={{ color: "var(--xana-text-muted)" }}>
+              This may take a moment — hang tight.
+            </p>
+            <ProgressSteps steps={steps} activeStep={progressStep} />
+
+            {/* Animated progress bar */}
+            <div
+              className="mt-8 h-1 rounded-full overflow-hidden"
+              style={{ background: "var(--xana-surface-elevated)" }}
+            >
+              <div
+                className="h-full rounded-full transition-all duration-700"
+                style={{
+                  width: `${((progressStep + 1) / steps.length) * 100}%`,
+                  background: "var(--xana-accent)",
+                }}
+              />
+            </div>
+          </div>
+        )}
+
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+          <form
+            onSubmit={form.handleSubmit(onSubmit)}
+            className="space-y-8"
+            style={{ opacity: isPending ? 0 : 1, pointerEvents: isPending ? "none" : "auto", transition: "opacity 0.2s" }}
+          >
             <FormField
               control={form.control}
               name="title"
@@ -355,18 +495,14 @@ export default function NewSession() {
             >
               <button
                 type="submit"
-                disabled={createSession.isPending}
+                disabled={isPending}
                 className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold transition-colors disabled:opacity-60"
                 style={{
                   background: "var(--xana-accent)",
                   color: "#04201a",
                 }}
               >
-                {createSession.isPending ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Brain className="w-4 h-4" />
-                )}
+                <Brain className="w-4 h-4" />
                 Create & Extract
               </button>
             </div>
