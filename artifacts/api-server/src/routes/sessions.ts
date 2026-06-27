@@ -1,6 +1,4 @@
 import { Router, type IRouter } from "express";
-import { eq, desc, sql, count } from "drizzle-orm";
-import { db, sessionsTable, candidatesTable } from "@workspace/db";
 import {
   CreateSessionBody,
   GetSessionParams,
@@ -22,17 +20,27 @@ import {
   SuggestRelationshipsResponse,
   GetOverviewStatsResponse,
 } from "@workspace/api-zod";
-import { extractCandidatesFromText, fetchUrlText, fetchWikipediaText, isWikipediaUrl, parsePdfText, fetchGithubText, suggestRelationshipsForNodes, type AcceptedNodeSummary } from "../lib/extractor";
-import { extractCandidatesLocally } from "../lib/local-extractor";
+import {
+  createSession,
+  deleteSession,
+  getSession,
+  listAllCandidates,
+  listSessionCandidates,
+  listSessions,
+} from "../lib/local-store";
+import { logger } from "../lib/logger";
 import { ser } from "../lib/serialize";
+import {
+  buildAcceptedSessionEnvelope,
+  extractCandidatesForSession,
+  refreshSessionCounts,
+  suggestRelationshipsForSession
+} from "../lib/substrate-service";
 
 const router: IRouter = Router();
 
 router.get("/sessions", async (_req, res): Promise<void> => {
-  const sessions = await db
-    .select()
-    .from(sessionsTable)
-    .orderBy(desc(sessionsTable.createdAt));
+  const sessions = await listSessions();
   res.json(ListSessionsResponse.parse(ser(sessions)));
 });
 
@@ -43,18 +51,35 @@ router.post("/sessions", async (req, res): Promise<void> => {
     return;
   }
 
-  const [session] = await db
-    .insert(sessionsTable)
-    .values({
+  const sourceText = parsed.data.sourceText?.trim();
+  const sourceUrl = parsed.data.sourceUrl?.trim();
+
+  try {
+    const session = await createSession({
       title: parsed.data.title,
       sourceType: parsed.data.sourceType,
-      sourceText: parsed.data.sourceText ?? null,
-      sourceUrl: parsed.data.sourceUrl ?? null,
-      status: "pending",
-    })
-    .returning();
+      sourceText: sourceText && sourceText.length > 0 ? sourceText : null,
+      sourceUrl: sourceUrl && sourceUrl.length > 0 ? sourceUrl : null,
+    });
 
-  res.status(201).json(GetSessionResponse.parse(ser(session)));
+    res.status(201).json(GetSessionResponse.parse(ser(session)));
+  } catch (err) {
+    const errorRecord = err as Record<string, unknown>;
+    const message = err instanceof Error ? err.message : "Failed to create session";
+    const code = typeof errorRecord.code === "string" ? errorRecord.code : undefined;
+    const detail = typeof errorRecord.detail === "string" ? errorRecord.detail : undefined;
+    const constraint = typeof errorRecord.constraint === "string" ? errorRecord.constraint : undefined;
+    const table = typeof errorRecord.table === "string" ? errorRecord.table : undefined;
+
+    logger.error({ err, code, detail, constraint, table }, "Failed to create session");
+    res.status(500).json({
+      error: message,
+      code,
+      detail,
+      constraint,
+      table,
+    });
+  }
 });
 
 router.get("/sessions/:id", async (req, res): Promise<void> => {
@@ -64,11 +89,7 @@ router.get("/sessions/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const [session] = await db
-    .select()
-    .from(sessionsTable)
-    .where(eq(sessionsTable.id, params.data.id));
-
+  const session = await getSession(params.data.id);
   if (!session) {
     res.status(404).json({ error: "Session not found" });
     return;
@@ -84,10 +105,7 @@ router.delete("/sessions/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const [session] = await db
-    .delete(sessionsTable)
-    .where(eq(sessionsTable.id, params.data.id))
-    .returning();
+  const session = await deleteSession(params.data.id);
 
   if (!session) {
     res.status(404).json({ error: "Session not found" });
@@ -104,137 +122,24 @@ router.post("/sessions/:id/extract", async (req, res): Promise<void> => {
     return;
   }
 
-  const [session] = await db
-    .select()
-    .from(sessionsTable)
-    .where(eq(sessionsTable.id, params.data.id));
-
+  const session = await getSession(params.data.id);
   if (!session) {
     res.status(404).json({ error: "Session not found" });
     return;
   }
 
-  await db
-    .update(sessionsTable)
-    .set({ status: "extracting" })
-    .where(eq(sessionsTable.id, params.data.id));
-
   try {
-    let text = session.sourceText ?? "";
-
-    if (session.sourceType === "url" && session.sourceUrl) {
-      text = isWikipediaUrl(session.sourceUrl)
-        ? await fetchWikipediaText(session.sourceUrl)
-        : await fetchUrlText(session.sourceUrl);
-      await db
-        .update(sessionsTable)
-        .set({ sourceText: text })
-        .where(eq(sessionsTable.id, params.data.id));
-    } else if (session.sourceType === "pdf" && session.sourceText) {
-      text = await parsePdfText(session.sourceText);
-      await db
-        .update(sessionsTable)
-        .set({ sourceText: text })
-        .where(eq(sessionsTable.id, params.data.id));
-    } else if (session.sourceType === "github" && session.sourceUrl) {
-      text = await fetchGithubText(session.sourceUrl);
-      await db
-        .update(sessionsTable)
-        .set({ sourceText: text })
-        .where(eq(sessionsTable.id, params.data.id));
-    }
-
-    if (!text.trim()) {
-      await db
-        .update(sessionsTable)
-        .set({ status: "failed" })
-        .where(eq(sessionsTable.id, params.data.id));
-      res.status(400).json({ error: "No source text to extract from" });
-      return;
-    }
-
-    const rawKey = (req.headers["x-api-key"] as string | undefined)?.trim();
-    const useAi = rawKey === "replit" || (rawKey && rawKey.startsWith("sk-"));
-    const userApiKey = rawKey && rawKey !== "replit" ? rawKey : undefined;
-    const extracted = useAi
-      ? await extractCandidatesFromText(text, userApiKey)
-      : extractCandidatesLocally(text);
-
-    const nodeCandidates = extracted.filter((c) => c.kind === "node");
-    const relCandidates = extracted.filter((c) => c.kind === "relationship");
-
-    let insertedNodes: { id: number; title: string }[] = [];
-
-    if (nodeCandidates.length > 0) {
-      insertedNodes = await db
-        .insert(candidatesTable)
-        .values(
-          nodeCandidates.map((c) => ({
-            sessionId: params.data.id,
-            kind: "node" as const,
-            nodeType: c.nodeType ?? "concept",
-            title: c.title,
-            summary: c.summary ?? null,
-            sourceFragment: c.sourceFragment ?? null,
-            confidence: c.confidence,
-            status: "pending" as const,
-          }))
-        )
-        .returning({ id: candidatesTable.id, title: candidatesTable.title });
-    }
-
-    const titleToId = new Map(insertedNodes.map((n) => [n.title, n.id]));
-
-    const validRels = relCandidates.filter(
-      (c) =>
-        c.fromTitle &&
-        c.toTitle &&
-        titleToId.has(c.fromTitle) &&
-        titleToId.has(c.toTitle)
-    );
-
-    if (validRels.length > 0) {
-      await db.insert(candidatesTable).values(
-        validRels.map((c) => ({
-          sessionId: params.data.id,
-          kind: "relationship" as const,
-          relationshipType: c.relationshipType ?? "related_to",
-          title: c.title,
-          summary: c.summary ?? null,
-          sourceFragment: c.sourceFragment ?? null,
-          confidence: c.confidence,
-          status: "pending" as const,
-          fromCandidateId: titleToId.get(c.fromTitle!) ?? null,
-          toCandidateId: titleToId.get(c.toTitle!) ?? null,
-        }))
-      );
-    }
-
-    const totalExtracted = nodeCandidates.length + validRels.length;
-
-    await db
-      .update(sessionsTable)
-      .set({
-        status: "ready",
-        candidateCount: totalExtracted,
-        acceptedCount: 0,
-        rejectedCount: 0,
-      })
-      .where(eq(sessionsTable.id, params.data.id));
+    const extraction = await extractCandidatesForSession(params.data.id);
 
     res.json(
       ExtractCandidatesResponse.parse({
-        extractedCount: totalExtracted,
-        message: `Extracted ${nodeCandidates.length} nodes and ${validRels.length} relationships`,
+        extractedCount: extraction.extractedCount,
+        message: extraction.message,
       })
     );
   } catch (err) {
     req.log.error({ err }, "Extraction failed");
-    await db
-      .update(sessionsTable)
-      .set({ status: "failed" })
-      .where(eq(sessionsTable.id, params.data.id));
-    res.status(500).json({ error: "Extraction failed" });
+    res.status(500).json({ error: err instanceof Error ? err.message : "Extraction failed" });
   }
 });
 
@@ -245,11 +150,7 @@ router.get("/sessions/:id/candidates", async (req, res): Promise<void> => {
     return;
   }
 
-  const candidates = await db
-    .select()
-    .from(candidatesTable)
-    .where(eq(candidatesTable.sessionId, params.data.id))
-    .orderBy(candidatesTable.createdAt);
+  const candidates = await listSessionCandidates(params.data.id);
 
   res.json(ListCandidatesResponse.parse(ser(candidates)));
 });
@@ -261,24 +162,21 @@ router.get("/sessions/:id/stats", async (req, res): Promise<void> => {
     return;
   }
 
-  const allCandidates = await db
-    .select()
-    .from(candidatesTable)
-    .where(eq(candidatesTable.sessionId, params.data.id));
+  const allCandidates = await listSessionCandidates(params.data.id);
 
   const total = allCandidates.length;
-  const pending = allCandidates.filter((c) => c.status === "pending").length;
-  const accepted = allCandidates.filter((c) => c.status === "accepted").length;
-  const rejected = allCandidates.filter((c) => c.status === "rejected").length;
+  const pending = allCandidates.filter((candidate) => candidate.status === "pending").length;
+  const accepted = allCandidates.filter((candidate) => candidate.status === "accepted").length;
+  const rejected = allCandidates.filter((candidate) => candidate.status === "rejected").length;
 
   const nodeTypeCounts = new Map<string, number>();
   const kindCounts = new Map<string, number>();
 
-  for (const c of allCandidates) {
-    if (c.nodeType) {
-      nodeTypeCounts.set(c.nodeType, (nodeTypeCounts.get(c.nodeType) ?? 0) + 1);
+  for (const candidate of allCandidates) {
+    if (candidate.nodeType) {
+      nodeTypeCounts.set(candidate.nodeType, (nodeTypeCounts.get(candidate.nodeType) ?? 0) + 1);
     }
-    kindCounts.set(c.kind, (kindCounts.get(c.kind) ?? 0) + 1);
+    kindCounts.set(candidate.kind, (kindCounts.get(candidate.kind) ?? 0) + 1);
   }
 
   res.json(
@@ -287,14 +185,8 @@ router.get("/sessions/:id/stats", async (req, res): Promise<void> => {
       pending,
       accepted,
       rejected,
-      byNodeType: Array.from(nodeTypeCounts.entries()).map(([type, count]) => ({
-        type,
-        count,
-      })),
-      byKind: Array.from(kindCounts.entries()).map(([type, count]) => ({
-        type,
-        count,
-      })),
+      byNodeType: Array.from(nodeTypeCounts.entries()).map(([type, count]) => ({ type, count })),
+      byKind: Array.from(kindCounts.entries()).map(([type, count]) => ({ type, count })),
     })
   );
 });
@@ -306,63 +198,43 @@ router.get("/sessions/:id/substrate", async (req, res): Promise<void> => {
     return;
   }
 
-  const [session] = await db
-    .select()
-    .from(sessionsTable)
-    .where(eq(sessionsTable.id, params.data.id));
-
+  const session = await getSession(params.data.id);
   if (!session) {
     res.status(404).json({ error: "Session not found" });
     return;
   }
-
-  const acceptedCandidates = await db
-    .select()
-    .from(candidatesTable)
-    .where(eq(candidatesTable.sessionId, params.data.id));
-
-  const accepted = acceptedCandidates.filter((c) => c.status === "accepted");
-
-  const nodes = accepted
-    .filter((c) => c.kind === "node")
-    .map((c) => ({
-      id: `xananode.augment:node/${c.id}`,
-      type: c.nodeType ?? "concept",
-      title: c.title,
-      summary: c.summary ?? null,
-      sourceFragment: c.sourceFragment ?? null,
+  try {
+    const envelope = await buildAcceptedSessionEnvelope(params.data.id);
+    const nodes = envelope.nodes.map((node) => ({
+      id: node.id,
+      type: node.type,
+      title: node.title,
+      summary: node.summary ?? null,
+      sourceFragment: node.source_fragment ?? null,
+    }));
+    const relationships = envelope.relationships.map((relationship) => ({
+      id: relationship.id,
+      type: relationship.type,
+      from: relationship.source,
+      to: relationship.target,
+      title: relationship.summary || relationship.type || "related_to",
     }));
 
-  const nodeIdMap = new Map(
-    accepted.filter((c) => c.kind === "node").map((c) => [c.id, `xananode.augment:node/${c.id}`])
-  );
-
-  const relationships = accepted
-    .filter(
-      (c) =>
-        c.kind === "relationship" &&
-        c.fromCandidateId != null &&
-        c.toCandidateId != null &&
-        nodeIdMap.has(c.fromCandidateId!) &&
-        nodeIdMap.has(c.toCandidateId!)
-    )
-    .map((c) => ({
-      id: `xananode.augment:relationship/${c.id}`,
-      type: c.relationshipType ?? "related_to",
-      from: nodeIdMap.get(c.fromCandidateId!)!,
-      to: nodeIdMap.get(c.toCandidateId!)!,
-      title: c.title,
-    }));
-
-  res.json(
-    GetSubstrateResponse.parse({
-      sessionId: session.id,
-      sessionTitle: session.title,
-      exportedAt: new Date().toISOString(),
-      nodes,
-      relationships,
-    })
-  );
+    res.json(
+      GetSubstrateResponse.parse({
+        sessionId: session.id,
+        sessionTitle: session.title,
+        exportedAt: new Date().toISOString(),
+        nodes,
+        relationships,
+      })
+    );
+  } catch (err) {
+    req.log.error({ err, sessionId: params.data.id }, "Failed to export session substrate");
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Failed to export session substrate"
+    });
+  }
 });
 
 router.post("/sessions/:id/bulk-review", async (req, res): Promise<void> => {
@@ -378,30 +250,23 @@ router.post("/sessions/:id/bulk-review", async (req, res): Promise<void> => {
     return;
   }
 
-  const pending = await db
-    .select()
-    .from(candidatesTable)
-    .where(eq(candidatesTable.sessionId, params.data.id));
+  const pending = await listSessionCandidates(params.data.id);
 
   const toUpdate = pending.filter(
-    (c) =>
-      c.status === "pending" &&
-      (body.data.kindFilter == null || c.kind === body.data.kindFilter)
+    (candidate) =>
+      candidate.status === "pending" &&
+      (body.data.kindFilter == null || candidate.kind === body.data.kindFilter)
   );
 
   let updatedCount = 0;
   if (toUpdate.length > 0) {
-    for (const c of toUpdate) {
-      await db
-        .update(candidatesTable)
-        .set({ status: body.data.status })
-        .where(eq(candidatesTable.id, c.id));
+    for (const candidate of toUpdate) {
+      await (await import("../lib/local-store")).updateCandidate(candidate.id, { status: body.data.status });
     }
     updatedCount = toUpdate.length;
   }
 
   await refreshSessionCounts(params.data.id);
-
   res.json(BulkReviewResponse.parse({ updatedCount }));
 });
 
@@ -412,93 +277,31 @@ router.post("/sessions/:id/suggest-relationships", async (req, res): Promise<voi
     return;
   }
 
-  const acceptedNodes = await db
-    .select()
-    .from(candidatesTable)
-    .where(eq(candidatesTable.sessionId, params.data.id));
-
-  const accepted = acceptedNodes.filter(
-    (c) => c.kind === "node" && c.status === "accepted" && c.nodeType
-  );
-
-  if (accepted.length < 2) {
-    res.status(400).json({ error: "Need at least 2 accepted nodes to suggest relationships" });
-    return;
-  }
-
-  // Delete stale pending relationship candidates so we start fresh
-  const pendingRels = acceptedNodes.filter(
-    (c) => c.kind === "relationship" && c.status === "pending"
-  );
-  for (const rel of pendingRels) {
-    await db.delete(candidatesTable).where(eq(candidatesTable.id, rel.id));
-  }
-
-  const nodeSummaries: AcceptedNodeSummary[] = accepted.map((c) => ({
-    id: c.id,
-    title: c.title,
-    nodeType: c.nodeType!,
-    summary: c.summary,
-  }));
-
   try {
-    const rawKey2 = (req.headers["x-api-key"] as string | undefined)?.trim();
-    const useAi2 = rawKey2 === "replit" || (rawKey2 && rawKey2.startsWith("sk-"));
-    const userApiKey2 = rawKey2 && rawKey2 !== "replit" ? rawKey2 : undefined;
-    const suggested = useAi2
-      ? await suggestRelationshipsForNodes(nodeSummaries, userApiKey2)
-      : [];
-
-    if (suggested.length > 0) {
-      await db.insert(candidatesTable).values(
-        suggested.map((r) => ({
-          sessionId: params.data.id,
-          kind: "relationship" as const,
-          relationshipType: r.relationshipType,
-          title: r.title,
-          summary: r.summary,
-          sourceFragment: null,
-          confidence: r.confidence,
-          status: "pending" as const,
-          fromCandidateId: r.fromId,
-          toCandidateId: r.toId,
-        }))
-      );
-    }
-
-    await refreshSessionCounts(params.data.id);
-
+    const suggested = await suggestRelationshipsForSession(params.data.id);
     res.json(
       SuggestRelationshipsResponse.parse({
-        extractedCount: suggested.length,
-        message: `Suggested ${suggested.length} relationships between ${accepted.length} accepted nodes`,
+        extractedCount: suggested.extractedCount,
+        message: suggested.message,
       })
     );
   } catch (err) {
     req.log.error({ err }, "Relationship suggestion failed");
-    res.status(500).json({ error: "Relationship suggestion failed" });
+    res.status(500).json({ error: err instanceof Error ? err.message : "Relationship suggestion failed" });
   }
 });
 
 router.get("/stats/overview", async (_req, res): Promise<void> => {
-  const sessions = await db
-    .select()
-    .from(sessionsTable)
-    .orderBy(desc(sessionsTable.createdAt));
-
+  const sessions = await listSessions();
   const totalSessions = sessions.length;
-  const allCandidates = await db.select().from(candidatesTable);
+  const allCandidates = await listAllCandidates();
   const totalCandidates = allCandidates.length;
-  const totalAccepted = allCandidates.filter(
-    (c) => c.status === "accepted"
-  ).length;
-  const totalRejected = allCandidates.filter(
-    (c) => c.status === "rejected"
-  ).length;
+  const totalAccepted = allCandidates.filter((candidate) => candidate.status === "accepted").length;
+  const totalRejected = allCandidates.filter((candidate) => candidate.status === "rejected").length;
 
   const nodeTypeCounts = new Map<string, number>();
-  for (const c of allCandidates.filter((c) => c.status === "accepted" && c.nodeType)) {
-    nodeTypeCounts.set(c.nodeType!, (nodeTypeCounts.get(c.nodeType!) ?? 0) + 1);
+  for (const candidate of allCandidates.filter((entry) => entry.status === "accepted" && entry.nodeType)) {
+    nodeTypeCounts.set(candidate.nodeType!, (nodeTypeCounts.get(candidate.nodeType!) ?? 0) + 1);
   }
 
   const topNodeTypes = Array.from(nodeTypeCounts.entries())
@@ -518,25 +321,4 @@ router.get("/stats/overview", async (_req, res): Promise<void> => {
   );
 });
 
-async function refreshSessionCounts(sessionId: number) {
-  const candidates = await db
-    .select()
-    .from(candidatesTable)
-    .where(eq(candidatesTable.sessionId, sessionId));
-
-  const total = candidates.length;
-  const accepted = candidates.filter((c) => c.status === "accepted").length;
-  const rejected = candidates.filter((c) => c.status === "rejected").length;
-
-  await db
-    .update(sessionsTable)
-    .set({
-      candidateCount: total,
-      acceptedCount: accepted,
-      rejectedCount: rejected,
-    })
-    .where(eq(sessionsTable.id, sessionId));
-}
-
-export { refreshSessionCounts };
 export default router;

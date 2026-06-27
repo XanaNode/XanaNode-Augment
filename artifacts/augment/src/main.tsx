@@ -1,13 +1,11 @@
 import { createRoot } from "react-dom/client";
-import { setExtraHeadersGetter } from "@workspace/api-client-react";
 import App from "./App";
+import { setBaseUrl } from "@workspace/api-client-react";
 import "./index.css";
 
-setExtraHeadersGetter(() => {
-  const key = localStorage.getItem("xana_api_key") ?? "";
-  const headers: Record<string, string> = {};
-  if (key) headers["x-api-key"] = key;
-  return headers;
-});
+const desktopApiBaseUrl = (window).xananodeAugment?.apiBaseUrl;
+if (desktopApiBaseUrl) {
+	setBaseUrl(desktopApiBaseUrl);
+}
 
 createRoot(document.getElementById("root")!).render(<App />);

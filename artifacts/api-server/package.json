@@ -4,16 +4,18 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "export NODE_ENV=development && pnpm run build && pnpm run start",
+    "dev": "pnpm run build && pnpm run start",
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
+    "cli": "node --enable-source-maps ./dist/cli.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
+  "bin": {
+    "xananode-augment": "./dist/cli.mjs"
+  },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.78.0",
     "@workspace/api-zod": "workspace:*",
     "@workspace/db": "workspace:*",
-    "@workspace/integrations-anthropic-ai": "workspace:*",
     "compromise": "^14.15.1",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
@@ -35,3 +37,4 @@
     "thread-stream": "3.1.0"
   }
 }
+

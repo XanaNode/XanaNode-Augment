@@ -1,5 +1,5 @@
 import nlp from "compromise";
-import type { ExtractedCandidate } from "./extractor";
+import type { AcceptedNodeSummary, ExtractedCandidate, SuggestedRelationship } from "./extractor";
 
 /* ── String normalization & deduplication ───────────────────────────────── */
 
@@ -190,6 +190,7 @@ function guessRelType(
   const s = sentence.toLowerCase();
   if (/wrote|authored|published|created/.test(s)) return "authored";
   if (/cites|cited|references|referenced/.test(s)) return "cites";
+  if (/quotes|quoted|quote from|according to/.test(s)) return "quotes";
   if (/defines|definition|means|is defined/.test(s)) return "defines";
   if (/supports|confirms|validates|corroborates/.test(s)) return "supports";
   if (/contradicts|refutes|disagrees|opposes/.test(s)) return "contradicts";
@@ -197,10 +198,19 @@ function guessRelType(
   if (/influences|inspires|motivated|shaped/.test(s)) return "influences";
   if (/questions|challenges|doubts/.test(s)) return "questions";
   if (/extends|builds on|expands/.test(s)) return "extends";
+  if (/introduced|first presented|first described|debuted/.test(s)) return "introduced";
+  if (/presented|gave a talk|showed|demonstrated/.test(s)) return "presented";
+  if (/contains|includes|consists of|composed of/.test(s)) return "contains";
   if (from.nodeType === "person" && to.nodeType === "claim") return "authored";
-  if (from.nodeType === "person" && to.nodeType === "organization") return "mentions";
-  if (from.nodeType === "source") return "cites";
-  return "mentions";
+  if (from.nodeType === "person" && to.nodeType === "organization") return "participated_in";
+  if (from.nodeType === "person" && to.nodeType === "source") return "authored";
+  if (from.nodeType === "source") return "documents";
+  if (to.nodeType === "source") return "derived_from";
+  if (from.nodeType === "claim" && to.nodeType === "concept") return "defines";
+  if (from.nodeType === "question" && (to.nodeType === "claim" || to.nodeType === "response" || to.nodeType === "essay")) return "questions";
+  if (from.nodeType === "essay" && to.nodeType === "concept") return "explains";
+  if (from.nodeType === "organization" && (to.nodeType === "concept" || to.nodeType === "claim")) return "discusses";
+  return "related_to";
 }
 
 /* ── Chunk-level NLP ────────────────────────────────────────────────────── */
@@ -366,4 +376,107 @@ export function extractCandidatesLocally(text: string): ExtractedCandidate[] {
   }
 
   return candidates;
+}
+
+export function suggestRelationshipsLocally(
+  nodes: AcceptedNodeSummary[]
+): SuggestedRelationship[] {
+  const results: SuggestedRelationship[] = [];
+  const seen = new Set<string>();
+
+  const byType = new Map<string, AcceptedNodeSummary[]>();
+  for (const node of nodes) {
+    if (!byType.has(node.nodeType)) {
+      byType.set(node.nodeType, []);
+    }
+    byType.get(node.nodeType)!.push(node);
+  }
+
+  const claims = byType.get("claim") ?? [];
+  const concepts = byType.get("concept") ?? [];
+  const people = byType.get("person") ?? [];
+  const sources = byType.get("source") ?? [];
+  const questions = byType.get("question") ?? [];
+  const essays = byType.get("essay") ?? [];
+
+  function add(
+    from: AcceptedNodeSummary,
+    to: AcceptedNodeSummary,
+    relationshipType: string,
+    summary: string,
+    confidence = 0.72
+  ) {
+    if (from.id === to.id) return;
+    const key = `${from.id}:${relationshipType}:${to.id}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    results.push({
+      fromId: from.id,
+      toId: to.id,
+      relationshipType,
+      title: `${from.title} ${relationshipType.replace(/_/g, " ")} ${to.title}`.slice(0, 200),
+      summary: summary.slice(0, 500),
+      confidence,
+    });
+  }
+
+  for (const question of questions) {
+    const answerish = nodes.find((node) =>
+      node.id !== question.id &&
+      (node.nodeType === "claim" || node.nodeType === "essay" || node.nodeType === "concept")
+    );
+    if (answerish) {
+      add(question, answerish, "questions", "This node appears to frame a question that the target helps answer or clarify.");
+    }
+  }
+
+  for (const claim of claims) {
+    const concept = concepts.find((node) =>
+      normalize(claim.title).includes(normalize(node.title)) ||
+      normalize(claim.summary ?? "").includes(normalize(node.title))
+    );
+    if (concept) {
+      add(claim, concept, "defines", "The claim appears to define, frame, or sharpen the meaning of the connected concept.");
+    }
+    const source = sources.find((node) =>
+      normalize(claim.summary ?? "").includes(normalize(node.title)) ||
+      normalize(claim.title).includes(normalize(node.title))
+    );
+    if (source) {
+      add(source, claim, "supports", "The source appears to act as evidence or documentation for the connected claim.");
+    }
+  }
+
+  for (const person of people) {
+    const authored = essays.find((node) =>
+      normalize(node.summary ?? "").includes(normalize(person.title)) ||
+      normalize(node.title).includes(normalize(person.title))
+    ) ?? claims.find((node) =>
+      normalize(node.summary ?? "").includes(normalize(person.title))
+    );
+    if (authored) {
+      add(person, authored, "authored", "The person is likely the author, speaker, or originating voice for the connected record.", 0.68);
+    }
+  }
+
+  for (const essay of essays) {
+    const concept = concepts.find((node) =>
+      normalize(essay.summary ?? "").includes(normalize(node.title)) ||
+      normalize(essay.title).includes(normalize(node.title))
+    );
+    if (concept) {
+      add(essay, concept, "explains", "The essay appears to elaborate, contextualize, or walk through the connected concept.");
+    }
+  }
+
+  if (results.length === 0) {
+    for (let i = 0; i < nodes.length - 1; i++) {
+      const from = nodes[i];
+      const to = nodes[i + 1];
+      add(from, to, "related_to", "These nodes were accepted together in the same review session and appear worth comparing together.", 0.6);
+      if (results.length >= 8) break;
+    }
+  }
+
+  return results.slice(0, 20);
 }

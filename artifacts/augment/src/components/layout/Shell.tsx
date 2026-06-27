@@ -9,10 +9,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-
-  const storedKey = localStorage.getItem("xana_api_key") ?? "";
-  const hasKey = Boolean(storedKey);
-  const modeLabel = storedKey === "replit" ? "Replit AI mode" : storedKey ? "AI mode (your key)" : "Local NLP mode";
+  const modeLabel = "Local NLP extraction";
 
   const links = [
     { href: "/", label: "Workbench", icon: Home },
@@ -137,15 +134,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               "text-[var(--xana-text-muted)] hover:bg-white/5 hover:text-[var(--xana-text)]"
             )}
           >
-            <div className="relative flex-none">
-              <Settings className="w-4 h-4" />
-              {hasKey && (
-                <span
-                  className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full"
-                  style={{ background: "var(--xana-accent)" }}
-                />
-              )}
-            </div>
+            <Settings className="w-4 h-4 flex-none" />
             {!collapsed && (
               <span>{modeLabel}</span>
             )}
@@ -175,17 +164,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <div className="flex items-center gap-1">
           <button
             onClick={() => setSettingsOpen(true)}
-            className="p-2 rounded-md relative"
+            className="p-2 rounded-md"
             style={{ color: "var(--xana-text-muted)" }}
             aria-label="Settings"
           >
             <Settings className="w-4 h-4" />
-            {hasKey && (
-              <span
-                className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full"
-                style={{ background: "var(--xana-accent)" }}
-              />
-            )}
           </button>
           <button
             onClick={() => setMobileOpen(!mobileOpen)}
