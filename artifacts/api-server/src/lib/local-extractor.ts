@@ -1,5 +1,12 @@
+import { suggestContextRelationships } from "./context-relationships";
 import nlp from "compromise";
 import type { AcceptedNodeSummary, ExtractedCandidate, SuggestedRelationship } from "./extractor";
+
+interface LocalExtractionOptions {
+  sourceKind?: "generic" | "wikipedia-article" | "wikipedia-file";
+  sourceTitle?: string;
+  linkedTitles?: string[];
+}
 
 /* ── String normalization & deduplication ───────────────────────────────── */
 
@@ -10,6 +17,87 @@ function normalize(s: string): string {
     .replace(/[\s\u2018\u2019"'`.,;:!?()\[\]{}\-–—]+$/, "")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function titleCasePhrase(value: string): string {
+  return String(value || "")
+    .trim()
+    .split(/\s+/)
+    .map((word) => word ? word.charAt(0).toUpperCase() + word.slice(1) : word)
+    .join(" ");
+}
+
+const CLAIM_LABEL_STOPWORDS = new Set([
+  "a", "an", "and", "are", "as", "at", "be", "because", "before", "between",
+  "by", "for", "from", "had", "has", "have", "he", "her", "his", "if", "in",
+  "into", "is", "it", "its", "made", "making", "needed", "of", "on", "or",
+  "other", "she", "so", "that", "the", "their", "them", "therefore", "they",
+  "this", "to", "was", "were", "while", "who", "with", "would", "you"
+]);
+
+function extractQuotedPhrase(text: string): string {
+  const match = String(text || "").match(/[“"]([^”"]{3,90})[”"]/);
+  return match?.[1]?.trim() || "";
+}
+
+function deriveClaimLabel(sentence: string, options: LocalExtractionOptions = {}): string {
+  const clean = String(sentence || "").replace(/\s+/g, " ").trim();
+  if (!clean) return options.sourceTitle ? titleCasePhrase(options.sourceTitle) : "Imported statement";
+
+  const quoted = extractQuotedPhrase(clean);
+  if (quoted) return titleCasePhrase(quoted);
+
+  const linkedHits = (options.linkedTitles || []).filter((title) => {
+    const normalizedTitle = normalize(title);
+    const normalizedSource = normalize(options.sourceTitle || "");
+    return normalizedTitle
+      && normalizedTitle !== normalizedSource
+      && normalize(clean).includes(normalizedTitle);
+  });
+  if (linkedHits.length) {
+    return titleCasePhrase(linkedHits.sort((a, b) => b.length - a.length)[0]);
+  }
+
+  const doc = nlp(clean);
+  const phrasePools = [
+    doc.people().out("array"),
+    doc.organizations().out("array"),
+    doc.places().out("array"),
+    doc.topics().out("array"),
+    doc.nouns().out("array")
+  ];
+
+  const candidatePhrases = dedupeStrings(
+    phrasePools.flat().map((value) => String(value || "").trim()).filter(Boolean)
+  ).filter((phrase) => {
+    const normalizedPhrase = normalize(phrase);
+    if (!normalizedPhrase) return false;
+    if (normalizedPhrase === normalize(options.sourceTitle || "")) return false;
+    if (normalizedPhrase.length < 4) return false;
+    if (CLAIM_LABEL_STOPWORDS.has(normalizedPhrase)) return false;
+    return true;
+  });
+
+  const pickedPhrase = candidatePhrases
+    .slice()
+    .sort((a, b) => {
+      const aWords = a.split(/\s+/).length;
+      const bWords = b.split(/\s+/).length;
+      const aScore = (aWords >= 1 && aWords <= 4 ? 10 : 0) + Math.min(a.length, 40);
+      const bScore = (bWords >= 1 && bWords <= 4 ? 10 : 0) + Math.min(b.length, 40);
+      return bScore - aScore;
+    })[0];
+  if (pickedPhrase) return titleCasePhrase(pickedPhrase);
+
+  const fallbackWords = clean
+    .replace(/[“”"'.;,!?()[\]{}]/g, " ")
+    .split(/\s+/)
+    .map((word) => word.toLowerCase())
+    .filter((word) => word && !CLAIM_LABEL_STOPWORDS.has(word))
+    .slice(0, 4);
+  if (fallbackWords.length) return titleCasePhrase(fallbackWords.join(" "));
+
+  return options.sourceTitle ? titleCasePhrase(options.sourceTitle) : titleCasePhrase(clean.slice(0, 48));
 }
 
 function tokenSet(s: string): Set<string> {
@@ -259,7 +347,7 @@ function runNlpOnChunk(chunk: string) {
 
 /* ── Main extractor ─────────────────────────────────────────────────────── */
 
-export function extractCandidatesLocally(text: string): ExtractedCandidate[] {
+export function extractCandidatesLocally(text: string, options: LocalExtractionOptions = {}): ExtractedCandidate[] {
   const chunks: string[] = [];
   for (let i = 0; i < Math.min(text.length, CHUNK_SIZE * MAX_CHUNKS); i += CHUNK_SIZE) {
     chunks.push(text.slice(i, i + CHUNK_SIZE));
@@ -289,7 +377,8 @@ export function extractCandidatesLocally(text: string): ExtractedCandidate[] {
     title: string,
     nodeType: string,
     sourceFragment?: string,
-    confidence = 0.7
+    confidence = 0.7,
+    summary?: string
   ) {
     const clean = title.trim();
     const key = normalize(clean);
@@ -300,7 +389,7 @@ export function extractCandidatesLocally(text: string): ExtractedCandidate[] {
       kind: "node",
       nodeType,
       title: clean,
-      summary: undefined,
+      summary: summary || undefined,
       sourceFragment,
       confidence,
     });
@@ -346,137 +435,23 @@ export function extractCandidatesLocally(text: string): ExtractedCandidate[] {
     (s) => !s.includes("?") && s.length > 40 && s.length < 200
   );
   for (const s of dedupeStrings(declaratives).slice(0, 25)) {
-    addNode(s.slice(0, 80).trim(), "claim", s.slice(0, 200), 0.63);
+    const claimSentence = s.slice(0, 200).trim();
+    const claimTitle = options.sourceKind === "wikipedia-article"
+      ? `Wikipedia Claim - ${deriveClaimLabel(claimSentence, options)}`.slice(0, 120)
+      : claimSentence.slice(0, 80).trim();
+    const claimSummary = options.sourceKind === "wikipedia-article"
+      ? claimSentence
+      : undefined;
+    addNode(claimTitle, "claim", claimSentence, 0.63, claimSummary);
   }
 
   const addedNodes = candidates.filter((c) => c.kind === "node");
-  const seenRels = new Set<string>();
-
-  for (const sentence of allSentences.slice(0, 3000)) {
-    const inSentence = addedNodes.filter((n) =>
-      sentence.toLowerCase().includes(normalize(n.title))
-    );
-    if (inSentence.length >= 2) {
-      const from = inSentence[0];
-      const to = inSentence[1];
-      if (from.title === to.title) continue;
-      const relKey = `${normalize(from.title)}→${normalize(to.title)}`;
-      if (seenRels.has(relKey)) continue;
-      seenRels.add(relKey);
-      const relType = guessRelType(sentence, from, to);
-      candidates.push({
-        kind: "relationship",
-        relationshipType: relType,
-        title: `${from.title} ${relType.replace(/_/g, " ")} ${to.title}`.slice(0, 200),
-        fromTitle: from.title,
-        toTitle: to.title,
-        confidence: 0.6,
-      });
-    }
-  }
+  const summaries = addedNodes.map((node, id) => ({id, title:node.title, nodeType:node.nodeType!, summary:node.summary || null}));
+  for (const rel of suggestContextRelationships(summaries, text)) candidates.push({kind:"relationship",relationshipType:rel.relationshipType,title:rel.title,fromTitle:addedNodes[rel.fromId].title,toTitle:addedNodes[rel.toId].title,confidence:rel.confidence,summary:rel.summary,sourceFragment:rel.sourceFragment,evidence:rel.evidence});
 
   return candidates;
 }
 
-export function suggestRelationshipsLocally(
-  nodes: AcceptedNodeSummary[]
-): SuggestedRelationship[] {
-  const results: SuggestedRelationship[] = [];
-  const seen = new Set<string>();
-
-  const byType = new Map<string, AcceptedNodeSummary[]>();
-  for (const node of nodes) {
-    if (!byType.has(node.nodeType)) {
-      byType.set(node.nodeType, []);
-    }
-    byType.get(node.nodeType)!.push(node);
-  }
-
-  const claims = byType.get("claim") ?? [];
-  const concepts = byType.get("concept") ?? [];
-  const people = byType.get("person") ?? [];
-  const sources = byType.get("source") ?? [];
-  const questions = byType.get("question") ?? [];
-  const essays = byType.get("essay") ?? [];
-
-  function add(
-    from: AcceptedNodeSummary,
-    to: AcceptedNodeSummary,
-    relationshipType: string,
-    summary: string,
-    confidence = 0.72
-  ) {
-    if (from.id === to.id) return;
-    const key = `${from.id}:${relationshipType}:${to.id}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    results.push({
-      fromId: from.id,
-      toId: to.id,
-      relationshipType,
-      title: `${from.title} ${relationshipType.replace(/_/g, " ")} ${to.title}`.slice(0, 200),
-      summary: summary.slice(0, 500),
-      confidence,
-    });
-  }
-
-  for (const question of questions) {
-    const answerish = nodes.find((node) =>
-      node.id !== question.id &&
-      (node.nodeType === "claim" || node.nodeType === "essay" || node.nodeType === "concept")
-    );
-    if (answerish) {
-      add(question, answerish, "questions", "This node appears to frame a question that the target helps answer or clarify.");
-    }
-  }
-
-  for (const claim of claims) {
-    const concept = concepts.find((node) =>
-      normalize(claim.title).includes(normalize(node.title)) ||
-      normalize(claim.summary ?? "").includes(normalize(node.title))
-    );
-    if (concept) {
-      add(claim, concept, "defines", "The claim appears to define, frame, or sharpen the meaning of the connected concept.");
-    }
-    const source = sources.find((node) =>
-      normalize(claim.summary ?? "").includes(normalize(node.title)) ||
-      normalize(claim.title).includes(normalize(node.title))
-    );
-    if (source) {
-      add(source, claim, "supports", "The source appears to act as evidence or documentation for the connected claim.");
-    }
-  }
-
-  for (const person of people) {
-    const authored = essays.find((node) =>
-      normalize(node.summary ?? "").includes(normalize(person.title)) ||
-      normalize(node.title).includes(normalize(person.title))
-    ) ?? claims.find((node) =>
-      normalize(node.summary ?? "").includes(normalize(person.title))
-    );
-    if (authored) {
-      add(person, authored, "authored", "The person is likely the author, speaker, or originating voice for the connected record.", 0.68);
-    }
-  }
-
-  for (const essay of essays) {
-    const concept = concepts.find((node) =>
-      normalize(essay.summary ?? "").includes(normalize(node.title)) ||
-      normalize(essay.title).includes(normalize(node.title))
-    );
-    if (concept) {
-      add(essay, concept, "explains", "The essay appears to elaborate, contextualize, or walk through the connected concept.");
-    }
-  }
-
-  if (results.length === 0) {
-    for (let i = 0; i < nodes.length - 1; i++) {
-      const from = nodes[i];
-      const to = nodes[i + 1];
-      add(from, to, "related_to", "These nodes were accepted together in the same review session and appear worth comparing together.", 0.6);
-      if (results.length >= 8) break;
-    }
-  }
-
-  return results.slice(0, 20);
+export function suggestRelationshipsLocally(nodes: AcceptedNodeSummary[], source = ""): SuggestedRelationship[] {
+  return suggestContextRelationships(nodes, source);
 }

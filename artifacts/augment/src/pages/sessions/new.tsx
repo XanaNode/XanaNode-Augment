@@ -56,7 +56,7 @@ function getSteps(sourceType: FormValues["sourceType"], sourceUrl?: string) {
     return [common[0], { id: "fetch", label: "Walking repository tree" }, common[1], common[2]];
   }
   if (sourceType === "pdf") {
-    return [common[0], { id: "parse", label: "Parsing PDF document" }, common[1], common[2]];
+    return [common[0], { id: "parse", label: "Parsing document" }, common[1], common[2]];
   }
   return common;
 }
@@ -263,12 +263,13 @@ export default function NewSession() {
     });
 
   const handlePdfFile = async (file: File) => {
-    if (!file.type.includes("pdf")) {
-      toast({ title: "Please select a PDF file", variant: "destructive" });
+    const extension = file.name.split(".").pop()?.toLowerCase();
+    if (!extension || !["pdf", "epub", "docx"].includes(extension)) {
+      toast({ title: "Please select a PDF, EPUB, or DOCX file", variant: "destructive" });
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      toast({ title: "PDF must be under 10 MB", variant: "destructive" });
+      toast({ title: "Document must be under 10 MB", variant: "destructive" });
       return;
     }
     const base64 = await readPdfAsBase64(file);
@@ -276,7 +277,7 @@ export default function NewSession() {
     form.setValue("pdfName", file.name);
     form.clearErrors("pdfBase64");
     if (!form.getValues("title")) {
-      form.setValue("title", file.name.replace(/\.pdf$/i, ""));
+      form.setValue("title", file.name.replace(/\.(?:pdf|epub|docx)$/i, ""));
     }
   };
 
@@ -285,11 +286,15 @@ export default function NewSession() {
     let sourceUrl: string | null = null;
     if (data.sourceType === "text") sourceText = data.sourceText ?? null;
     if (data.sourceType === "url") sourceUrl = data.sourceUrl ?? null;
+    const documentType = data.pdfName?.split(".").pop()?.toLowerCase();
+    const resolvedSourceType = data.sourceType === "pdf" && ["epub", "docx"].includes(documentType ?? "")
+      ? documentType as "epub" | "docx"
+      : data.sourceType;
     if (data.sourceType === "pdf") sourceText = data.pdfBase64 ?? null;
     if (data.sourceType === "github") sourceUrl = data.sourceUrl ?? null;
 
     createSession.mutate(
-      { data: { title: data.title, sourceType: data.sourceType, sourceText, sourceUrl } },
+      { data: { title: data.title, sourceType: resolvedSourceType, sourceText, sourceUrl } },
       {
         onSuccess: (session) => {
           setLocation(`/sessions/${session.id}`);
@@ -418,7 +423,7 @@ export default function NewSession() {
                     <LinkIcon className="w-3.5 h-3.5" /> Web URL
                   </TabsTrigger>
                   <TabsTrigger value="pdf" className="gap-1.5 text-xs sm:text-sm">
-                    <FileUp className="w-3.5 h-3.5" /> PDF File
+                    <FileUp className="w-3.5 h-3.5" /> Document
                   </TabsTrigger>
                   <TabsTrigger value="github" className="gap-1.5 text-xs sm:text-sm">
                     <Github className="w-3.5 h-3.5" /> GitHub
@@ -518,7 +523,7 @@ export default function NewSession() {
                             <input
                               ref={fileInputRef}
                               type="file"
-                              accept=".pdf,application/pdf"
+                              accept=".pdf,.epub,.docx,application/pdf,application/epub+zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                               className="hidden"
                               onChange={async (e) => {
                                 const file = e.target.files?.[0];
@@ -550,7 +555,7 @@ export default function NewSession() {
                               <>
                                 <Upload className="w-10 h-10 mb-3" style={{ color: "var(--xana-text-muted)" }} />
                                 <p className="text-sm font-medium" style={{ color: "var(--xana-text)" }}>
-                                  Drop a PDF here or click to browse
+                                  Drop a PDF, EPUB, or DOCX here or click to browse
                                 </p>
                                 <p className="text-xs mt-1" style={{ color: "var(--xana-text-muted)" }}>Up to 10 MB</p>
                               </>

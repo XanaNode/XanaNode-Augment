@@ -20,6 +20,8 @@ export const SessionSourceType = {
   text: 'text',
   url: 'url',
   pdf: 'pdf',
+  epub: 'epub',
+  docx: 'docx',
   github: 'github',
 } as const;
 
@@ -56,6 +58,8 @@ export const SessionInputSourceType = {
   text: 'text',
   url: 'url',
   pdf: 'pdf',
+  epub: 'epub',
+  docx: 'docx',
   github: 'github',
 } as const;
 
@@ -112,6 +116,8 @@ export interface Candidate {
   fromCandidateId?: number | null;
   /** @nullable */
   toCandidateId?: number | null;
+  /** @nullable */
+  evidence?: Record<string, unknown> | null;
   createdAt: string;
 }
 
@@ -201,4 +207,3 @@ export interface OverviewStats {
   recentSessions: Session[];
   topNodeTypes: TypeCount[];
 }
-

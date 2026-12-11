@@ -1,3 +1,4 @@
+import { isIdentitySuggestion } from "../lib/identity-suggestions";
 import { Router, type IRouter } from "express";
 import {
   CreateSessionBody,
@@ -254,7 +255,7 @@ router.post("/sessions/:id/bulk-review", async (req, res): Promise<void> => {
 
   const toUpdate = pending.filter(
     (candidate) =>
-      candidate.status === "pending" &&
+      candidate.status === "pending" && !isIdentitySuggestion(candidate) &&
       (body.data.kindFilter == null || candidate.kind === body.data.kindFilter)
   );
 

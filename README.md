@@ -17,7 +17,7 @@ Augment is not the protocol and it is not the final authority on meaning. It is 
 
 ## What Augment Does
 
-- Ingest source material from pasted text, web URLs, PDFs, and public GitHub repositories
+- Ingest source material from pasted text, web URLs, PDFs, EPUB ebooks, DOCX documents, and public GitHub repositories
 - Extract candidate concepts, claims, questions, people, places, organizations, and source fragments
 - Suggest typed relationships between accepted nodes
 - Keep every suggestion reviewable instead of silently promoting it to truth
@@ -126,7 +126,8 @@ $env:PORT = "8080"
 npm run dev
 ```
 
-`npm run dev` now launches Augment through an Electron shell and starts the same local backend for you.
+
+pm run dev` now launches Augment through an Electron shell and starts the same local backend for you.
 
 If you only want the local backend:
 
@@ -140,3 +141,7 @@ The Vite app now defaults to ordinary local settings instead of a hosted workspa
 ## Lineage
 
 The name points back to Douglas Engelbart's work on augmenting human intellect. Augment belongs in the same broader lineage as Bush, Engelbart, Nelson, and the rest of the XanaNode canonical trail around structured, durable knowledge.
+
+## Contextual intake and dataset conversion
+
+See [Contextual intake and RAG interchange](CONTEXT-AND-INTERCHANGE.md) for the current implementation, CLI commands, preservation contract, tests and limits.

@@ -300,7 +300,7 @@ components:
           type: string
         sourceType:
           type: string
-          enum: [text, url, pdf, github]
+          enum: [text, url, pdf, epub, docx, github]
         sourceText:
           type: ["string", "null"]
         sourceUrl:
@@ -337,7 +337,7 @@ components:
           minLength: 1
         sourceType:
           type: string
-          enum: [text, url, pdf, github]
+          enum: [text, url, pdf, epub, docx, github]
         sourceText:
           type: ["string", "null"]
         sourceUrl:
@@ -388,6 +388,9 @@ components:
           type: ["integer", "null"]
         toCandidateId:
           type: ["integer", "null"]
+        evidence:
+          type: ["object", "null"]
+          additionalProperties: true
         createdAt:
           type: string
       required:

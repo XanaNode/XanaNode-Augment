@@ -29,5 +29,7 @@ export interface Candidate {
   fromCandidateId?: number | null;
   /** @nullable */
   toCandidateId?: number | null;
+  /** @nullable */
+  evidence?: Record<string, unknown> | null;
   createdAt: string;
 }

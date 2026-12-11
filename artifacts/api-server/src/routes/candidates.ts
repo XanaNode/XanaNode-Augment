@@ -1,3 +1,4 @@
+import { isIdentitySuggestion } from "../lib/identity-suggestions";
 import { Router, type IRouter } from "express";
 import {
   UpdateCandidateParams,
@@ -29,6 +30,8 @@ router.patch("/candidates/:candidateId", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Candidate not found" });
     return;
   }
+
+  if (isIdentitySuggestion(existing)) { res.status(400).json({error:"Use the identity review panel to review this match individually"}); return; }
 
   const updateData: Record<string, unknown> = {};
   if (body.data.status !== undefined) updateData.status = body.data.status;

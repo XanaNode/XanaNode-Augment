@@ -13,5 +13,7 @@ export const SessionInputSourceType = {
   text: 'text',
   url: 'url',
   pdf: 'pdf',
+  epub: 'epub',
+  docx: 'docx',
   github: 'github',
 } as const;

@@ -1,4 +1,4 @@
-import { pgTable, text, serial, timestamp, integer, real } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, integer, real, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { sessionsTable } from "./sessions";
@@ -17,6 +17,7 @@ export const candidatesTable = pgTable("candidates", {
   reviewNote: text("review_note"),
   fromCandidateId: integer("from_candidate_id"),
   toCandidateId: integer("to_candidate_id"),
+  evidence: jsonb("evidence"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

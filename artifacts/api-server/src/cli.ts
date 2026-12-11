@@ -30,7 +30,7 @@ function usage() {
 
 Commands:
   serve [--port 8788] [--host 127.0.0.1]
-  ingest --title <title> --source-type <text|url|pdf|github> [--source-text <text> | --source-url <url> | --source-file <path>] [--accept-nodes] [--suggest-relationships] [--accept-all] [--json]
+  ingest --title <title> --source-type <text|url|pdf|epub|docx|github> [--source-text <text> | --source-url <url> | --source-file <path>] [--accept-nodes] [--suggest-relationships] [--accept-all] [--json]
   export --session <id> --out <path> [--format substrate|json] [--json]
 `);
 }
@@ -58,7 +58,7 @@ export async function runAugmentCli(argv = process.argv) {
 
   if (command === "ingest") {
     const title = readArg(args, "--title");
-    const sourceType = readArg(args, "--source-type") as "text" | "url" | "pdf" | "github" | undefined;
+    const sourceType = readArg(args, "--source-type") as "text" | "url" | "pdf" | "epub" | "docx" | "github" | undefined;
     if (!title || !sourceType) {
       throw new Error("ingest requires --title and --source-type");
     }
@@ -67,7 +67,7 @@ export async function runAugmentCli(argv = process.argv) {
     const sourceFile = readArg(args, "--source-file");
     if (sourceFile) {
       const resolved = path.resolve(sourceFile);
-      if (sourceType === "pdf") {
+      if (["pdf", "epub", "docx"].includes(sourceType)) {
         sourceText = fs.readFileSync(resolved).toString("base64");
       } else {
         sourceText = fs.readFileSync(resolved, "utf8");

@@ -1,3 +1,4 @@
+import {IdentityReview} from "@/components/identity-review";
 import {
   useGetSession,
   useListCandidates,
@@ -49,6 +50,10 @@ function getExtractionSteps(sourceType?: SourceType) {
     steps.push({ icon: <Github className="w-4 h-4" />, label: "Walking repository tree", detail: "Reading source files, docs, and configs" });
   } else if (sourceType === "pdf") {
     steps.push({ icon: <FileSearch className="w-4 h-4" />, label: "Parsing PDF document", detail: "Extracting text from pages" });
+  } else if (sourceType === "epub") {
+    steps.push({ icon: <FileSearch className="w-4 h-4" />, label: "Parsing EPUB ebook", detail: "Extracting text from reading-order chapters" });
+  } else if (sourceType === "docx") {
+    steps.push({ icon: <FileSearch className="w-4 h-4" />, label: "Parsing Word document", detail: "Extracting text from paragraphs" });
   }
   steps.push({ icon: <Cpu className="w-4 h-4" />, label: "Running extraction", detail: "Identifying nodes and relationships" });
   steps.push({ icon: <Layers className="w-4 h-4" />, label: "Saving candidates", detail: "Writing results to your review queue" });
@@ -246,6 +251,28 @@ const RELATIONSHIP_COLORS: Record<string, { bg: string; color: string }> = {
   parallel_to:  { bg: "rgba(6,182,212,0.12)",   color: "#06b6d4" },
 };
 
+function evidenceSummary(candidate: Candidate) {
+  const evidence = candidate.evidence as
+    | {
+        schemaVersion?: string;
+        extractor?: string;
+        sourceOffsets?: { start?: number; end?: number; sentenceIndex?: number };
+        needsReview?: boolean;
+        reviewReason?: string;
+      }
+    | null
+    | undefined;
+  if (!evidence) return null;
+  const offsets = evidence.sourceOffsets;
+  const parts = [
+    evidence.schemaVersion || evidence.extractor || "schema evidence",
+    offsets?.sentenceIndex != null ? `sentence ${offsets.sentenceIndex + 1}` : "",
+    offsets?.start != null && offsets?.end != null ? `chars ${offsets.start}-${offsets.end}` : "",
+    evidence.needsReview && evidence.reviewReason ? evidence.reviewReason : "",
+  ].filter(Boolean);
+  return parts.join(" | ");
+}
+
 function ReviewFooter({
   candidate,
   onReview,
@@ -317,6 +344,7 @@ function RelationshipCard({
     bg: "rgba(148,163,184,0.1)",
     color: "#94a3b8",
   };
+  const evidence = evidenceSummary(candidate);
 
   return (
     <div
@@ -378,6 +406,11 @@ function RelationshipCard({
             {candidate.summary}
           </p>
         )}
+        {evidence && (
+          <p className="mt-3 text-[11px] font-mono break-words" style={{ color: "var(--xana-text-muted)" }}>
+            {evidence}
+          </p>
+        )}
       </div>
       <ReviewFooter candidate={candidate} onReview={onReview} isPending={isPending} />
     </div>
@@ -395,6 +428,7 @@ function NodeCard({
   onTypeChange: (id: number, type: string) => void;
   isPending: boolean;
 }) {
+  const evidence = evidenceSummary(candidate);
   return (
     <div
       className="w-full min-w-0 rounded-xl border transition-all duration-200"
@@ -446,6 +480,12 @@ function NodeCard({
             "{candidate.sourceFragment}"
           </blockquote>
         )}
+
+        {evidence && (
+          <p className="mt-3 text-[11px] font-mono break-words" style={{ color: "var(--xana-text-muted)" }}>
+            {evidence}
+          </p>
+        )}
       </div>
       <ReviewFooter candidate={candidate} onReview={onReview} isPending={isPending} />
     </div>
@@ -473,7 +513,7 @@ export default function SessionWorkspace() {
   const updateCandidate = useUpdateCandidate();
   const suggestRelationships = useSuggestRelationships();
 
-  const allCandidates = candidates ?? [];
+  const allCandidates = (candidates ?? []).filter(c => (c.evidence as {extractor?:string} | undefined)?.extractor !== "cross-source-identity-v1");
   const nodeCandidates = allCandidates.filter((c) => c.kind === "node");
   const relCandidates = allCandidates.filter((c) => c.kind === "relationship");
   const pendingNodes = nodeCandidates.filter((c) => c.status === "pending");
@@ -648,6 +688,7 @@ export default function SessionWorkspace() {
         </div>
       </div>
 
+      <IdentityReview sessionId={sessionId} revision={session.updatedAt || ""} />
       {/* Relationship suggestion banner */}
       {showSuggestBanner && (
         <div

@@ -2,9 +2,11 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 export interface StoredSession {
+  sourceSnapshot?: { raw: string; mediaType: string; extractedText: string; blocks: unknown[]; offsetUnit: string };
+  sourceInput?: { sourceType: string; sourceText: string | null; sourceUrl: string | null };
   id: number;
   title: string;
-  sourceType: "text" | "url" | "pdf" | "github";
+  sourceType: "text" | "url" | "pdf" | "epub" | "docx" | "github";
   sourceText: string | null;
   sourceUrl: string | null;
   status: "pending" | "extracting" | "ready" | "failed";
@@ -29,6 +31,7 @@ export interface StoredCandidate {
   reviewNote: string | null;
   fromCandidateId: number | null;
   toCandidateId: number | null;
+  evidence?: Record<string, unknown> | null;
   createdAt: string;
 }
 
@@ -175,7 +178,8 @@ export async function createCandidates(
   return runExclusive(async () => {
     const store = await readStore();
     const createdAt = new Date().toISOString();
-    const inserted = items.map((item) => ({
+    const uniqueItems = items.filter((item,index) => item.evidence?.extractor !== "cross-source-identity-v1" || ![...store.candidates,...items.slice(0,index)].some(c=>c.evidence?.extractor === "cross-source-identity-v1" && ((c.fromCandidateId===item.fromCandidateId && c.toCandidateId===item.toCandidateId)||(c.fromCandidateId===item.toCandidateId && c.toCandidateId===item.fromCandidateId))));
+    const inserted = uniqueItems.map((item) => ({
       ...item,
       id: store.nextCandidateId++,
       createdAt,
@@ -194,7 +198,13 @@ export async function updateCandidate(
     const store = await readStore();
     const candidate = store.candidates.find((entry) => entry.id === id);
     if (!candidate) return null;
+    const identityChanged = candidate.kind === "node" && ["title","nodeType","evidence","sourceFragment","summary"].some(key=>key in patch && JSON.stringify((candidate as any)[key])!==JSON.stringify((patch as any)[key]));
     Object.assign(candidate, patch);
+    if(identityChanged) for(const link of store.candidates) {
+      if(link.evidence?.extractor!=="cross-source-identity-v1" || link.status!=="accepted" || (link.fromCandidateId!==id && link.toCandidateId!==id))continue;
+      link.status="pending";
+      link.evidence={...link.evidence,needsReview:true,reviewReason:"A linked record changed. Review this identity again.",reviewHistory:[...(Array.isArray(link.evidence.reviewHistory)?link.evidence.reviewHistory:[]),{at:new Date().toISOString(),decision:"invalidated_by_record_edit",candidateId:id}]};
+    }
     await writeStore(store);
     return candidate;
   });

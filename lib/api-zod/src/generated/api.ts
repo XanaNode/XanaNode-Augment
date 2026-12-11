@@ -22,7 +22,7 @@ export const HealthCheckResponse = zod.object({
 export const ListSessionsResponseItem = zod.object({
   "id": zod.number(),
   "title": zod.string(),
-  "sourceType": zod.enum(['text', 'url', 'pdf', 'github']),
+  "sourceType": zod.enum(['text', 'url', 'pdf', 'epub', 'docx', 'github']),
   "sourceText": zod.string().nullish(),
   "sourceUrl": zod.string().nullish(),
   "status": zod.enum(['pending', 'extracting', 'ready', 'failed']),
@@ -43,7 +43,7 @@ export const ListSessionsResponse = zod.array(ListSessionsResponseItem)
 
 export const CreateSessionBody = zod.object({
   "title": zod.string().min(1),
-  "sourceType": zod.enum(['text', 'url', 'pdf', 'github']),
+  "sourceType": zod.enum(['text', 'url', 'pdf', 'epub', 'docx', 'github']),
   "sourceText": zod.string().nullish(),
   "sourceUrl": zod.string().nullish()
 })
@@ -59,7 +59,7 @@ export const GetSessionParams = zod.object({
 export const GetSessionResponse = zod.object({
   "id": zod.number(),
   "title": zod.string(),
-  "sourceType": zod.enum(['text', 'url', 'pdf', 'github']),
+  "sourceType": zod.enum(['text', 'url', 'pdf', 'epub', 'docx', 'github']),
   "sourceText": zod.string().nullish(),
   "sourceUrl": zod.string().nullish(),
   "status": zod.enum(['pending', 'extracting', 'ready', 'failed']),
@@ -113,6 +113,7 @@ export const ListCandidatesResponseItem = zod.object({
   "reviewNote": zod.string().nullish(),
   "fromCandidateId": zod.number().nullish(),
   "toCandidateId": zod.number().nullish(),
+  "evidence": zod.record(zod.string(), zod.unknown()).nullish(),
   "createdAt": zod.string()
 })
 export const ListCandidatesResponse = zod.array(ListCandidatesResponseItem)
@@ -198,6 +199,7 @@ export const UpdateCandidateResponse = zod.object({
   "reviewNote": zod.string().nullish(),
   "fromCandidateId": zod.number().nullish(),
   "toCandidateId": zod.number().nullish(),
+  "evidence": zod.record(zod.string(), zod.unknown()).nullish(),
   "createdAt": zod.string()
 })
 
@@ -243,7 +245,7 @@ export const GetOverviewStatsResponse = zod.object({
   "recentSessions": zod.array(zod.object({
   "id": zod.number(),
   "title": zod.string(),
-  "sourceType": zod.enum(['text', 'url', 'pdf', 'github']),
+  "sourceType": zod.enum(['text', 'url', 'pdf', 'epub', 'docx', 'github']),
   "sourceText": zod.string().nullish(),
   "sourceUrl": zod.string().nullish(),
   "status": zod.enum(['pending', 'extracting', 'ready', 'failed']),
@@ -258,5 +260,4 @@ export const GetOverviewStatsResponse = zod.object({
   "count": zod.number()
 }))
 })
-
 

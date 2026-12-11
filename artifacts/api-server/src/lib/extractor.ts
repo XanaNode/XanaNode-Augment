@@ -1,5 +1,6 @@
 import { logger } from "./logger";
 import pdfParse from "pdf-parse";
+import { inflateRawSync } from "node:zlib";
 
 export interface ExtractedCandidate {
   kind: "node" | "relationship";
@@ -9,8 +10,48 @@ export interface ExtractedCandidate {
   summary?: string;
   sourceFragment?: string;
   confidence: number;
+  candidateKey?: string;
+  fromKey?: string;
+  toKey?: string;
   fromTitle?: string;
   toTitle?: string;
+  evidence?: CandidateEvidence;
+}
+
+export interface CandidateEvidence {
+  [key: string]: unknown;
+  extractor: string;
+  schemaVersion: string;
+  sourceOffsets?: {
+    start: number;
+    end: number;
+    sentenceIndex?: number;
+  };
+  evidenceText?: string;
+  canonicalTitle?: string;
+  aliases?: string[];
+  needsReview?: boolean;
+  reviewReason?: string;
+  entity?: {
+    label: string;
+    spanText?: string;
+  };
+  event?: {
+    type: string;
+    trigger?: string;
+    triggerOffsets?: {
+      start: number;
+      end: number;
+    };
+    status?: "occurred" | "planned" | "alleged" | "denied";
+    participants?: Array<{
+      role: string;
+      title: string;
+      label?: string;
+    }>;
+    dateText?: string;
+    locationText?: string;
+  };
 }
 
 export function isWikipediaUrl(url: string): boolean {
@@ -41,6 +82,9 @@ interface WikiImageInfoPage {
     descriptionurl?: string;
     descriptionshorturl?: string;
     mime?: string;
+    width?: number;
+    height?: number;
+    size?: number;
     extmetadata?: Record<string, { value?: string }>;
   }>;
 }
@@ -262,7 +306,7 @@ export async function fetchWikipediaFileText(url: string): Promise<string> {
   const license = wikiMetadataValue(extmetadata, "LicenseShortName") || wikiMetadataValue(extmetadata, "UsageTerms");
   const licenseUrl = wikiMetadataValue(extmetadata, "LicenseUrl");
   const dimensions = info?.width && info?.height ? `${info.width} x ${info.height}` : "";
-  const fileSize = Number.isFinite(info?.size) ? String(info.size) : "";
+  const fileSize = typeof info?.size === "number" && Number.isFinite(info.size) ? String(info.size) : "";
 
   const parts: string[] = [
     `Wikipedia File: ${objectName}`,
@@ -291,7 +335,7 @@ export async function fetchWikipediaFileText(url: string): Promise<string> {
   return combined.slice(0, 120_000);
 }
 
-export async function fetchUrlText(url: string): Promise<string> {
+export async function fetchUrlText(url: string, capture?: (raw: string, extractedText: string) => Promise<void>): Promise<string> {
   const response = await fetch(url, {
     headers: {
       "User-Agent": "Mozilla/5.0 (compatible; XanaNodeAugment/1.0; +https://xananode.com)",
@@ -308,14 +352,18 @@ export async function fetchUrlText(url: string): Promise<string> {
   const text = html
     .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, " ")
+    .replace(/<(nav|footer|aside)[^>]*>[\s\S]*?<\/\1>/gi, "\n")
+    .replace(/<\/(?:p|div|section|article|h[1-6]|tr)>|<br\s*\/?>/gi, "\n\n")
     .replace(/<[^>]+>/g, " ")
-    .replace(/\s+/g, " ")
+    .replace(/[^\S\r\n]+/g, " ")
     .trim();
 
-  return text.slice(0, 200_000);
+  if (capture) await capture(html, text);
+  return text;
 }
 
 export interface AcceptedNodeSummary {
+  aliases?: string[];
   id: number;
   title: string;
   nodeType: string;
@@ -323,6 +371,8 @@ export interface AcceptedNodeSummary {
 }
 
 export interface SuggestedRelationship {
+  sourceFragment?: string;
+  evidence?: CandidateEvidence;
   fromId: number;
   toId: number;
   relationshipType: string;
@@ -334,9 +384,101 @@ export interface SuggestedRelationship {
 export async function parsePdfText(base64: string): Promise<string> {
   const buffer = Buffer.from(base64, "base64");
   const data = await pdfParse(buffer);
-  const text = data.text.replace(/\s+/g, " ").trim();
+  const text = data.text.trim();
   logger.info({ pages: data.numpages, chars: text.length }, "PDF parsed");
-  return text.slice(0, 300_000);
+  return text;
+}
+
+type ZipEntry = { name: string; data: Buffer };
+
+function readZipEntries(base64: string): Map<string, ZipEntry> {
+  const archive = Buffer.from(base64, "base64");
+  const end = archive.lastIndexOf(Buffer.from("PK\x05\x06"));
+  if (end < 0) throw new Error("The uploaded document is not a valid ZIP-based EPUB or DOCX file.");
+  const centralSize = archive.readUInt32LE(end + 12);
+  const centralOffset = archive.readUInt32LE(end + 16);
+  const entries = new Map<string, ZipEntry>();
+  let offset = centralOffset;
+  const centralEnd = centralOffset + centralSize;
+  while (offset < centralEnd && archive.readUInt32LE(offset) === 0x02014b50) {
+    const compression = archive.readUInt16LE(offset + 10);
+    const compressedSize = archive.readUInt32LE(offset + 20);
+    const nameLength = archive.readUInt16LE(offset + 28);
+    const extraLength = archive.readUInt16LE(offset + 30);
+    const commentLength = archive.readUInt16LE(offset + 32);
+    const localOffset = archive.readUInt32LE(offset + 42);
+    const name = archive.subarray(offset + 46, offset + 46 + nameLength).toString("utf8");
+    if (archive.readUInt32LE(localOffset) !== 0x04034b50) throw new Error(`Invalid ZIP entry: ${name}`);
+    const localNameLength = archive.readUInt16LE(localOffset + 26);
+    const localExtraLength = archive.readUInt16LE(localOffset + 28);
+    const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+    const compressed = archive.subarray(dataStart, dataStart + compressedSize);
+    const data = compression === 0 ? compressed : compression === 8 ? inflateRawSync(compressed) : null;
+    if (data) entries.set(name.replace(/\\/g, "/"), { name, data });
+    offset += 46 + nameLength + extraLength + commentLength;
+  }
+  return entries;
+}
+
+function xmlText(xml: string): string {
+  return xml
+    .replace(/<w:tab[^>]*\/>/gi, "\t")
+    .replace(/<w:br[^>]*\/>/gi, "\n")
+    .replace(/<\/w:p>/gi, "\n\n")
+    .replace(/<\/(?:p|div|h[1-6]|li|tr|section|article)>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, "\"")
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
+export async function parseDocxText(base64: string): Promise<string> {
+  const document = readZipEntries(base64).get("word/document.xml");
+  if (!document) throw new Error("The DOCX file does not contain word/document.xml.");
+  const text = xmlText(document.data.toString("utf8"));
+  logger.info({ chars: text.length }, "DOCX parsed");
+  return text;
+}
+
+function resolveEpubPath(basePath: string, href: string): string {
+  const parts = `${basePath}/${href}`.split("/");
+  const resolved: string[] = [];
+  for (const part of parts) {
+    if (!part || part === ".") continue;
+    if (part === "..") resolved.pop(); else resolved.push(part);
+  }
+  return resolved.join("/");
+}
+
+export async function parseEpubText(base64: string): Promise<string> {
+  const entries = readZipEntries(base64);
+  const container = entries.get("META-INF/container.xml")?.data.toString("utf8");
+  const opfPath = container?.match(/full-path=["']([^"']+)["']/i)?.[1];
+  if (!opfPath) throw new Error("The EPUB file does not declare a package document.");
+  const opf = entries.get(opfPath)?.data.toString("utf8");
+  if (!opf) throw new Error("The EPUB package document is missing.");
+  const manifest = new Map<string, string>();
+  for (const match of opf.matchAll(/<item\b(?=[^>]*\bid=["']([^"']+)["'])(?=[^>]*\bhref=["']([^"']+)["'])[^>]*>/gi)) {
+    manifest.set(match[1], match[2]);
+  }
+  const spine = Array.from(opf.matchAll(/<itemref\b[^>]*\bidref=["']([^"']+)["'][^>]*>/gi)).map((match) => match[1]);
+  const basePath = opfPath.split("/").slice(0, -1).join("/");
+  const chapterPaths = spine.map((id) => manifest.get(id)).filter((href): href is string => Boolean(href)).map((href) => resolveEpubPath(basePath, href));
+  const content = (chapterPaths.length ? chapterPaths : [...entries.keys()].filter((name) => /\.(?:x?html?)$/i.test(name)))
+    .map((name) => entries.get(name)?.data.toString("utf8") || "")
+    .map(xmlText)
+    .filter(Boolean)
+    .join("\n\n");
+  if (!content) throw new Error("No readable chapter text was found in the EPUB file.");
+  logger.info({ chapters: chapterPaths.length, chars: content.length }, "EPUB parsed");
+  return content;
 }
 
 const DOC_EXTS = new Set([".md", ".txt", ".rst", ".adoc", ".mdx"]);
